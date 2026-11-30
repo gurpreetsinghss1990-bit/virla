@@ -449,6 +449,22 @@ export default function SessionDetailScreen() {
   const [acceptTimedOut, setAcceptTimedOut] = useState(false);
   const timedOutRef = React.useRef(false);
 
+  // Check-in window: resolved once when the trainer arrives and once when the
+  // window closes, instead of re-rendering the whole page every second.
+  useEffect(() => {
+    if (!booking || currentStatus !== 'trainer_arrived') {
+      setGraceTimeLeft(0);
+      return;
+    }
+    const left = SessionEngine.getGracePeriodSecondsLeft(booking);
+    setGraceTimeLeft(left);
+    if (left <= 0) return;
+    const expiryTimer = setTimeout(() => {
+      setGraceTimeLeft(SessionEngine.getGracePeriodSecondsLeft(useBookingStore.getState().bookings.find(b => b.id === booking.id) || booking));
+    }, left * 1000 + 250);
+    return () => clearTimeout(expiryTimer);
+  }, [booking?.id, booking?.gracePeriodStartedAt, currentStatus]);
+
   useEffect(() => {
     if (!acceptTimedOut || timedOutRef.current === false || !booking?.id) return;
     reassignTrainer(booking.id, 'timeout');
@@ -486,10 +502,7 @@ export default function SessionDetailScreen() {
         setTimeLeft(nextTime);
       }
 
-      if (currentStatus === 'trainer_arrived') {
-        const grace = SessionEngine.getGracePeriodSecondsLeft(booking);
-        setGraceTimeLeft(grace);
-      } else if (currentStatus === 'workout_started') {
+      if (currentStatus === 'workout_started') {
         const work = SessionEngine.getWorkoutSecondsLeft(booking);
         setWorkoutTimeLeft(work);
       }
@@ -518,10 +531,9 @@ export default function SessionDetailScreen() {
     updateTimers();
 
     // Only run the 1-second interval if there are active countdowns needed
-    // (e.g. pending trainer accept timeout, trainer arrived grace period, or workout running)
+    // (pending trainer accept timeout, or workout running).
     const needsSecondInterval =
       (role === 'trainer' && currentStatus === 'booked') ||
-      currentStatus === 'trainer_arrived' ||
       currentStatus === 'workout_started';
 
     if (!needsSecondInterval) {
@@ -2253,10 +2265,6 @@ export default function SessionDetailScreen() {
                   <View className="flex-1">
                     <Text className="text-white text-xs font-black uppercase tracking-wider">Client check-in security OTP</Text>
                     <Text className="text-zinc-500 text-[8px] font-bold mt-0.5">Enter the 6-digit code provided by the client.</Text>
-                  </View>
-                  <View className="bg-amber-950/40 border border-amber-900/30 px-3.5 py-1.5 rounded-full flex-row items-center gap-1.5 shadow-sm">
-                    <Feather name="clock" size={10} color="#F59E0B" />
-                    <Text className="text-amber-500 text-[9px] font-black">{formatTime(graceTimeLeft)}</Text>
                   </View>
                 </View>
 
