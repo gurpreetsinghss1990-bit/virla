@@ -6,6 +6,24 @@
 ALTER TABLE public.enquiries ADD COLUMN IF NOT EXISTS booking_id text;
 ALTER TABLE public.enquiries ADD COLUMN IF NOT EXISTS converted_user_id text;
 
+-- Booking rows carry where the session was paid for. 'credits' = normal in-app
+-- booking (wallet debited by create_booking); 'external' = website enquiry paid
+-- to Virla outside the app, so no wallet credit was taken at booking time.
+ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS payment_source text;
+UPDATE public.bookings SET payment_source = 'credits' WHERE payment_source IS NULL;
+ALTER TABLE public.bookings ALTER COLUMN payment_source SET DEFAULT 'credits';
+ALTER TABLE public.bookings ALTER COLUMN payment_source SET NOT NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'bookings_payment_source_check'
+  ) THEN
+    ALTER TABLE public.bookings
+      ADD CONSTRAINT bookings_payment_source_check
+      CHECK (payment_source IN ('credits', 'external'));
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.confirm_enquiry_booking(p_enquiry_id text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -207,7 +225,7 @@ begin
   INSERT INTO public.bookings (
     id, status, timeline_status, otp, client_name, client_phone, trainer_name, trainer_photo,
     date, time, workout_title, price, client_id, trainer_id, address,
-    session_type, duration_minutes,
+    session_type, duration_minutes, payment_source,
     scheduled_start_at, scheduled_end_at, request_created_at,
     acceptance_notification_count, last_acceptance_notification_at, acceptance_deadline
   ) VALUES (
@@ -229,6 +247,7 @@ begin
     v_enq.training_address,
     'SINGLE',
     60,
+    'external',
     v_start,
     v_end,
     now(),
