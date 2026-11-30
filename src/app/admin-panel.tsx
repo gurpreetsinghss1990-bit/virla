@@ -425,10 +425,9 @@ export default function AdminPanelScreen() {
     if (isConfirmingEnquiry) return;
     setIsConfirmingEnquiry(true);
     try {
-      const { error } = await supabase
-        .from('enquiries')
-        .update({ status: 'converted' })
-        .eq('id', enquiry.id);
+      const { data, error } = await supabase.rpc('confirm_enquiry_booking', {
+        p_enquiry_id: enquiry.id,
+      });
 
       if (error) {
         Alert.alert('Error', error.message || 'Failed to confirm the booking.');
@@ -438,7 +437,14 @@ export default function AdminPanelScreen() {
       const updated = { ...enquiry, status: 'converted' };
       setEnquiries((prev) => prev.map((e) => (e.id === enquiry.id ? updated : e)));
       setSelectedEnquiry(updated);
-      Alert.alert('Booking Confirmed', `Payment marked as received for ${enquiry.full_name || 'this enquiry'}. Booking is confirmed.`);
+
+      const trainerName = (data as any)?.trainer_name;
+      Alert.alert(
+        'Booking Confirmed',
+        trainerName
+          ? `Payment marked as received for ${enquiry.full_name || 'this enquiry'}.\n\nSession created and assigned to ${trainerName}.`
+          : `Payment marked as received for ${enquiry.full_name || 'this enquiry'}. Session created.`
+      );
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Update failed.');
     } finally {
