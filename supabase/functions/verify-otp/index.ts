@@ -40,6 +40,25 @@ function normalizePhoneNumber(phone: string): string {
   return digits;
 }
 
+async function findConfirmedEnquiryPhone(supabaseAdmin: any, normalizedPhone: string): Promise<{ id: string; full_name: string | null } | null> {
+  const last10 = normalizedPhone.slice(-10);
+  const { data, error } = await supabaseAdmin
+    .from('enquiries')
+    .select('id, full_name, phone, created_at')
+    .or(`phone.eq.${normalizedPhone},phone.eq.${last10}`)
+    .eq('status', 'converted')
+    .order('created_at', { ascending: false })
+    .limit(1);
+
+  if (error) {
+    console.error('[Edge Function] Enquiry prefill lookup failed: ' + error.message);
+    return null;
+  }
+  const row = data && data.length > 0 ? data[0] : null;
+  if (!row || !row.full_name || !String(row.full_name).trim()) return null;
+  return { id: row.id, full_name: String(row.full_name).trim() };
+}
+
 function mapPostgresToDBUser(row: any) {
   let regStatus = 'name_pending';
   const rawStatus = row.registration_status || '';
@@ -341,8 +360,32 @@ Deno.serve(async (req) => {
 
     let user = users && users.length > 0 ? users[0] : null
 
-    // If an abandoned registration exists (name_pending), delete it to start fresh
-    if (user && user.registration_status === 'name_pending') {
+    // Confirmed website enquiry for this number? Then the user is pre-vetted:
+    // seed their real name and skip onboarding entirely.
+    const confirmedEnquiry = user ? await findConfirmedEnquiryPhone(supabaseAdmin, normalizedPhone) : null;
+
+    if (user && confirmedEnquiry && user.registration_status !== 'complete') {
+      console.log('[Edge Function] Confirmed enquiry found. Prefilling name and completing registration.');
+      const prefillPatch: Record<string, unknown> = {
+        registration_status: 'complete',
+        last_login: new Date().toISOString()
+      };
+      if (!user.name || !String(user.name).trim()) {
+        prefillPatch.name = confirmedEnquiry.full_name;
+      }
+      const { data: prefillUsers, error: prefillError } = await supabaseAdmin
+        .from('users')
+        .update(prefillPatch)
+        .eq('id', user.id)
+        .select('*');
+
+      if (prefillError) {
+        console.error('[Edge Function] Enquiry prefill update failed: ' + prefillError.message);
+      } else if (prefillUsers && prefillUsers.length > 0) {
+        user = prefillUsers[0];
+      }
+    } else if (user && user.registration_status === 'name_pending') {
+      // If an abandoned registration exists (name_pending), delete it to start fresh
       console.log('[Edge Function] Found abandoned name_pending user. Deleting to start fresh.');
       const { error: deleteError } = await supabaseAdmin
         .from('users')
@@ -499,13 +542,14 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       } else {
-        console.log('[Edge Function] Verification Login: New mobile number. Creating initial name_pending user record.');
+        const enquiryForPhone = await findConfirmedEnquiryPhone(supabaseAdmin, normalizedPhone);
+        console.log('[Edge Function] Verification Login: New mobile number. Creating initial user record (enquiry prefilled: ' + (enquiryForPhone ? 'yes' : 'no') + ').');
         const userId = 'u-' + Math.random().toString(36).substring(2, 11);
         const profileId = 'prof-' + Math.random().toString(36).substring(2, 11);
 
         const newUser = {
           id: userId,
-          name: '',
+          name: enquiryForPhone ? enquiryForPhone.full_name : '',
           phone: normalizedPhone,
           email: '',
           password_hash: '',
@@ -515,7 +559,7 @@ Deno.serve(async (req) => {
           created_date: new Date().toLocaleDateString(),
           last_login: new Date().toISOString(),
           device_info: 'Mobile OTP',
-          registration_status: 'name_pending',
+          registration_status: enquiryForPhone ? 'complete' : 'name_pending',
           notification_prefs: {
             bookingUpdates: true,
             trainerMessages: true,
@@ -564,7 +608,7 @@ Deno.serve(async (req) => {
         const mapped = mapPostgresToDBUser(newUser);
         return new Response(JSON.stringify({
           success: true,
-          isNewUser: true,
+          isNewUser: !enquiryForPhone,
           user: mapped,
           session: {
             accessToken: "mock-access-token-" + mapped.id,
