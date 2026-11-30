@@ -818,6 +818,44 @@ export default function SessionDetailScreen() {
     }
   };
 
+  // Cancellation is available to the client from the moment the booking exists,
+  // including while waiting for trainer acceptance (then it is always a free refund).
+  const canCancelBooking = role === 'customer' && !isMissed && !isCancelled && booking?.status === 'upcoming' &&
+    !['workout_started', 'workout_completed', 'trainer_report_submitted', 'customer_review_pending', 'session_closed'].includes(currentStatus);
+
+  const requestCancelBooking = () => {
+    const mins = getMinutesToSession();
+    const policy = !isAccepted
+      ? 'Free cancellation. Your credit will be immediately refunded to your wallet.'
+      : mins >= 60
+        ? 'Free cancellation. Your credits will be fully refunded.'
+        : mins >= 30
+          ? 'Late cancellation: half of the session rate will be charged.'
+          : 'Very late cancellation: the full session rate will be charged and no refund will be given.';
+    Alert.alert('Cancel Booking?', policy, [
+      { text: 'Keep Booking', style: 'cancel' },
+      {
+        text: 'Cancel Booking',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const store = useBookingStore.getState();
+            if (store.bookings.some(b => b.id === booking!.id)) {
+              await store.cancelSession(booking!.id);
+            } else {
+              await Database.cancelBooking(user?.id || '', booking!.id);
+              store.syncFromDB();
+              broadcastBookingUpdate(booking!.id, 'cancelled');
+            }
+            router.back();
+          } catch (e: any) {
+            Alert.alert('Error', e.message || 'Could not cancel booking');
+          }
+        },
+      },
+    ]);
+  };
+
   // Submit VIRLA Standard Post-Session Health & Limitation Report
   const handleHealthReportSubmit = async (reportData: any) => {
     try {
@@ -1956,6 +1994,19 @@ export default function SessionDetailScreen() {
                   )}
                 </View>
 
+                {/* Cancel Booking — visible immediately, before trainer acceptance too */}
+                {canCancelBooking && (
+                  <Pressable
+                    onPress={requestCancelBooking}
+                    className="mt-1 py-3.5 rounded-2xl items-center justify-center flex-row gap-2 bg-white border border-rose-200 active:opacity-70"
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel booking"
+                  >
+                    <Feather name="x-circle" size={15} color="#E11D48" />
+                    <Text className="text-rose-600 text-sm font-black tracking-wide">Cancel Booking</Text>
+                  </Pressable>
+                )}
+
                 {/* Helper text if Call is disabled */}
                 {(currentStatus === 'session_closed' || booking?.status === 'completed') && (
                   <Text className="text-zinc-500 text-xs font-semibold text-center mt-1 leading-relaxed">
@@ -1982,50 +2033,6 @@ export default function SessionDetailScreen() {
                     Direct communications unlock as soon as your coach accepts the session.
                   </Text>
                 )}
-              </View>
-            )}
-
-            {/* Client cancel booking: Always available while booking is upcoming and not started/completed */}
-            {role === 'customer' && !isMissed && !isCancelled && booking?.status === 'upcoming' &&
-              !['workout_started', 'workout_completed', 'trainer_report_submitted', 'customer_review_pending', 'session_closed'].includes(currentStatus) && (
-              <View className="mt-2 mb-4">
-                <Pressable
-                  onPress={() => {
-                    const mins = getMinutesToSession();
-                    const policy = !isAccepted
-                      ? 'Free cancellation. Your credit will be immediately refunded to your wallet.'
-                      : mins >= 60
-                        ? 'Free cancellation. Your credits will be fully refunded.'
-                        : mins >= 30
-                          ? 'Late cancellation: half of the session rate will be charged.'
-                          : 'Very late cancellation: the full session rate will be charged and no refund will be given.';
-                    Alert.alert('Cancel Booking?', policy, [
-                      { text: 'Keep Booking', style: 'cancel' },
-                      {
-                        text: 'Cancel Booking',
-                        style: 'destructive',
-                        onPress: async () => {
-                          try {
-                            const store = useBookingStore.getState();
-                            if (store.bookings.some(b => b.id === booking!.id)) {
-                              await store.cancelSession(booking!.id);
-                            } else {
-                              await Database.cancelBooking(user?.id || '', booking!.id);
-                              store.syncFromDB();
-                              broadcastBookingUpdate(booking!.id, 'cancelled');
-                            }
-                            router.back();
-                          } catch (e: any) {
-                            Alert.alert('Error', e.message || 'Could not cancel booking');
-                          }
-                        },
-                      },
-                    ]);
-                  }}
-                  className="py-4 rounded-2xl items-center justify-center bg-white border border-rose-200"
-                >
-                  <Text className="text-rose-600 text-sm font-black tracking-wide">Cancel Booking</Text>
-                </Pressable>
               </View>
             )}
 

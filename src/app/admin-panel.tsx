@@ -2956,6 +2956,19 @@ export default function AdminPanelScreen() {
                       </View>
                     </View>
 
+                    <View className="flex-row justify-between">
+                      <View className="w-[48%]">
+                        <Text className="text-zinc-400 text-[8px] font-black uppercase">Session OTP Code</Text>
+                        <Text className="text-[#101828] text-sm font-black tracking-widest mt-0.5">{b.otp || '—'}</Text>
+                      </View>
+                      <View className="w-[48%]">
+                        <Text className="text-zinc-400 text-[8px] font-black uppercase">OTP Expiry</Text>
+                        <Text className="text-[#101828] text-xs font-semibold mt-0.5">
+                          {b.otpExpiresAt ? new Date(b.otpExpiresAt).toLocaleString() : 'Set on trainer check-in'}
+                        </Text>
+                      </View>
+                    </View>
+
                     <View className="h-[1px] bg-zinc-100 my-1" />
 
                     <View className="flex-row justify-between">
