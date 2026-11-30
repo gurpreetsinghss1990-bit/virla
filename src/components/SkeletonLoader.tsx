@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Animated, StyleSheet, Dimensions } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, StyleSheet, Dimensions } from 'react-native';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 const { width } = Dimensions.get('window');
 
@@ -8,31 +9,20 @@ interface SkeletonLoaderProps {
 }
 
 export function SkeletonLoader({ layout = 'home' }: SkeletonLoaderProps) {
-  const [shimmerAnim] = useState(() => new Animated.Value(0.3));
+  // UI-thread shimmer: the skeleton stays smooth while the JS thread is busy
+  // loading the session data.
+  const shimmer = useSharedValue(0.3);
 
   useEffect(() => {
-    // Shimmering pulse effect (repeating loop)
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(shimmerAnim, {
-          toValue: 0.7,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-        Animated.timing(shimmerAnim, {
-          toValue: 0.3,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-      ])
+    shimmer.value = withRepeat(
+      withTiming(0.7, { duration: 800, easing: Easing.inOut(Easing.quad) }),
+      -1,
+      true,
     );
-    loop.start();
-    return () => loop.stop();
-  }, [shimmerAnim]);
+    return () => cancelAnimation(shimmer);
+  }, [shimmer]);
 
-  const animatedStyle = {
-    opacity: shimmerAnim,
-  };
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: shimmer.value }));
 
   const renderHomeSkeleton = () => (
     <View className="flex-1 bg-[#F8F9FB] px-6 pt-6 gap-6">

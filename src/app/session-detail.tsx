@@ -5,7 +5,8 @@ import { requestForegroundLocationWithDisclosure } from '../utils/locationDisclo
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Animated, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, Text, TextInput, Pressable, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, Text, TextInput, Pressable, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddPartnerModal } from '../components/AddPartnerModal';
 import { PostSessionHealthReportModal } from '../components/PostSessionHealthReportModal';
@@ -59,19 +60,27 @@ function getClientGender(booking: any): string {
 }
 
 const TimelineNode = React.memo(function TimelineNode({ isCurrent, nodeClass, children }: { isCurrent: boolean; nodeClass: string; children: React.ReactNode }) {
-  const pulse = React.useRef(new Animated.Value(1)).current;
+  // Runs entirely on the UI thread: no JS bridge traffic while the page
+  // live-updates for both the customer and the trainer at the same time.
+  const pulse = useSharedValue(1);
 
   useEffect(() => {
-    if (!isCurrent) return;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1.2, duration: 1000, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 1, duration: 1000, useNativeDriver: true }),
-      ]),
+    if (!isCurrent) {
+      cancelAnimation(pulse);
+      pulse.value = 1;
+      return;
+    }
+    pulse.value = withRepeat(
+      withTiming(1.2, { duration: 1000, easing: Easing.inOut(Easing.quad) }),
+      -1,
+      true,
     );
-    loop.start();
-    return () => loop.stop(); // detach se PEHLE loop rukega — race impossible
+    return () => cancelAnimation(pulse);
   }, [isCurrent, pulse]);
+
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulse.value }],
+  }));
 
   const body = (
     <View className={`w-7 h-7 rounded-full items-center justify-center border-2 ${nodeClass}`}>
@@ -79,8 +88,8 @@ const TimelineNode = React.memo(function TimelineNode({ isCurrent, nodeClass, ch
     </View>
   );
 
-  if (!isCurrent) return body; // plain View — koi animated binding nahi
-  return <Animated.View style={{ transform: [{ scale: pulse }] }}>{body}</Animated.View>;
+  if (!isCurrent) return body;
+  return <Animated.View style={pulseStyle}>{body}</Animated.View>;
 });
 
 export default function SessionDetailScreen() {
