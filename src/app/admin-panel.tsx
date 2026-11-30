@@ -47,6 +47,8 @@ export default function AdminPanelScreen() {
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>([]);
   const [isLoadingEnquiries, setIsLoadingEnquiries] = useState<boolean>(false);
   const [enquiryStatusFilter, setEnquiryStatusFilter] = useState<'all' | 'pending' | 'contacted' | 'converted' | 'closed'>('all');
+  const [selectedEnquiry, setSelectedEnquiry] = useState<EnquiryRecord | null>(null);
+  const [isConfirmingEnquiry, setIsConfirmingEnquiry] = useState<boolean>(false);
   const [disputeSection, setDisputeSection] = useState<'user' | 'trainer'>('user');
   const [disputes, setDisputes] = useState<any[]>([]);
   const [kitOrders, setKitOrders] = useState<any[]>([]);
@@ -416,6 +418,31 @@ export default function AdminPanelScreen() {
       }
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Update failed.');
+    }
+  };
+
+  const handleConfirmEnquiryBooking = async (enquiry: EnquiryRecord) => {
+    if (isConfirmingEnquiry) return;
+    setIsConfirmingEnquiry(true);
+    try {
+      const { error } = await supabase
+        .from('enquiries')
+        .update({ status: 'converted' })
+        .eq('id', enquiry.id);
+
+      if (error) {
+        Alert.alert('Error', error.message || 'Failed to confirm the booking.');
+        return;
+      }
+
+      const updated = { ...enquiry, status: 'converted' };
+      setEnquiries((prev) => prev.map((e) => (e.id === enquiry.id ? updated : e)));
+      setSelectedEnquiry(updated);
+      Alert.alert('Booking Confirmed', `Payment marked as received for ${enquiry.full_name || 'this enquiry'}. Booking is confirmed.`);
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Update failed.');
+    } finally {
+      setIsConfirmingEnquiry(false);
     }
   };
 
@@ -2465,8 +2492,11 @@ export default function AdminPanelScreen() {
                           : 'bg-amber-50 text-amber-700 border-amber-200';
 
                       return (
-                        <LuxuryCard
+                        <Pressable
                           key={enq.id}
+                          onPress={() => setSelectedEnquiry(enq)}
+                        >
+                        <LuxuryCard
                           className="p-5 bg-white border border-[#E5E7EB] rounded-[24px] shadow-xs"
                         >
                           <View className="gap-3.5">
@@ -2604,6 +2634,7 @@ export default function AdminPanelScreen() {
                             </View>
                           </View>
                         </LuxuryCard>
+                        </Pressable>
                       );
                     })}
                 </View>
@@ -3245,6 +3276,126 @@ export default function AdminPanelScreen() {
             </ScrollView>
       </View>
     </NativeSheet>
+
+      <NativeSheet visible={selectedEnquiry !== null} onClose={() => setSelectedEnquiry(null)} fullHeight>
+        {selectedEnquiry ? (
+          <View style={{ flex: 1 }}>
+            <ScrollView className="px-6 pt-5" contentContainerStyle={{ paddingBottom: 16 }}>
+              <View className="flex-row justify-between items-center border-b border-zinc-100 pb-3">
+                <View>
+                  <Text className="text-zinc-400 text-[9px] font-black uppercase tracking-wider">Website Enquiry</Text>
+                  <Text className="text-[#101828] text-lg font-black tracking-tight">
+                    {selectedEnquiry.full_name || 'Website Visitor'}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setSelectedEnquiry(null)}
+                  className="w-8 h-8 rounded-full bg-zinc-50 items-center justify-center"
+                >
+                  <Feather name="x" size={16} color="#101828" />
+                </Pressable>
+              </View>
+
+              <View className="flex-row items-center gap-2 mt-3">
+                <View className={`px-2.5 py-1 rounded-full border ${
+                  (selectedEnquiry.status || 'pending').toLowerCase() === 'converted'
+                    ? 'bg-emerald-50 border-emerald-200'
+                    : 'bg-amber-50 border-amber-200'
+                }`}>
+                  <Text className={`text-[9px] font-black uppercase tracking-wider ${
+                    (selectedEnquiry.status || 'pending').toLowerCase() === 'converted' ? 'text-emerald-700' : 'text-amber-700'
+                  }`}>
+                    {selectedEnquiry.status || 'pending'}
+                  </Text>
+                </View>
+                <Text className="text-zinc-400 text-[10px] font-semibold">
+                  {selectedEnquiry.source || 'Website'} • {selectedEnquiry.created_at ? new Date(selectedEnquiry.created_at).toLocaleString() : 'Recent'}
+                </Text>
+              </View>
+
+              <View className="mt-4 gap-2.5">
+                {[
+                  { label: 'Phone', value: selectedEnquiry.phone, icon: 'phone' as const },
+                  { label: 'Email', value: selectedEnquiry.email, icon: 'mail' as const },
+                  { label: 'Requested Slot', value: [selectedEnquiry.booking_date, selectedEnquiry.booking_time_slot].filter(Boolean).join(' • '), icon: 'calendar' as const },
+                  { label: 'Trainer Preference', value: selectedEnquiry.trainer_preference, icon: 'user-check' as const },
+                  { label: 'Workout Experience', value: selectedEnquiry.workout_experience, icon: 'activity' as const },
+                  { label: 'Training Address', value: selectedEnquiry.training_address, icon: 'map-pin' as const },
+                  {
+                    label: 'Coordinates',
+                    value:
+                      selectedEnquiry.latitude != null && selectedEnquiry.longitude != null
+                        ? `${selectedEnquiry.latitude.toFixed(5)}, ${selectedEnquiry.longitude.toFixed(5)}`
+                        : null,
+                    icon: 'crosshair' as const,
+                  },
+                ]
+                  .filter((row) => row.value)
+                  .map((row) => (
+                    <View key={row.label} className="bg-zinc-50 border border-zinc-200/60 rounded-2xl px-3.5 py-3">
+                      <Text className="text-zinc-400 text-[8px] font-black uppercase tracking-wider">{row.label}</Text>
+                      <View className="flex-row items-start gap-2 mt-1">
+                        <Feather name={row.icon} size={12} color="#6B7280" style={{ marginTop: 2 }} />
+                        <Text className="text-[#101828] text-xs font-semibold flex-1 leading-relaxed">
+                          {row.value}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+              </View>
+
+              <View className="flex-row gap-2 mt-3">
+                <Pressable
+                  onPress={() => Linking.openURL(`tel:${selectedEnquiry.phone.replace(/[^0-9+]/g, '')}`)}
+                  className="flex-1 py-3 bg-white border border-zinc-200 rounded-2xl flex-row items-center justify-center gap-1.5"
+                >
+                  <Feather name="phone-call" size={12} color="#059669" />
+                  <Text className="text-emerald-700 text-[10px] font-black uppercase tracking-wider">Call</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    const cleanPhone = selectedEnquiry.phone.replace(/[^0-9]/g, '');
+                    const fullNum = cleanPhone.startsWith('91') ? cleanPhone : `91${cleanPhone}`;
+                    Linking.openURL(`whatsapp://send?phone=${fullNum}&text=Hello ${selectedEnquiry.full_name}, thank you for contacting VIRLA!`);
+                  }}
+                  className="flex-1 py-3 bg-emerald-600 rounded-2xl flex-row items-center justify-center gap-1.5"
+                >
+                  <Ionicons name="logo-whatsapp" size={12} color="#FFFFFF" />
+                  <Text className="text-white text-[10px] font-black uppercase tracking-wider">WhatsApp</Text>
+                </Pressable>
+              </View>
+            </ScrollView>
+
+            <View className="px-6 pt-3 pb-6 border-t border-zinc-100">
+              <Pressable
+                onPress={() => handleConfirmEnquiryBooking(selectedEnquiry)}
+                disabled={isConfirmingEnquiry || (selectedEnquiry.status || '').toLowerCase() === 'converted'}
+                className={`py-3.5 rounded-2xl items-center justify-center flex-row gap-2 ${
+                  (selectedEnquiry.status || '').toLowerCase() === 'converted' ? 'bg-emerald-50 border border-emerald-200' : 'bg-[#B80035]'
+                }`}
+              >
+                {isConfirmingEnquiry ? (
+                  <Loading size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Feather
+                      name={(selectedEnquiry.status || '').toLowerCase() === 'converted' ? 'check-circle' : 'check'}
+                      size={14}
+                      color={(selectedEnquiry.status || '').toLowerCase() === 'converted' ? '#059669' : '#FFFFFF'}
+                    />
+                    <Text className={`text-xs font-black uppercase tracking-wider ${
+                      (selectedEnquiry.status || '').toLowerCase() === 'converted' ? 'text-emerald-700' : 'text-white'
+                    }`}>
+                      {(selectedEnquiry.status || '').toLowerCase() === 'converted' ? 'Booking Confirmed' : 'Paid & Confirm Booking'}
+                    </Text>
+                  </>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+      </NativeSheet>
+
     </SafeAreaViewWrapper>
   );
 }
