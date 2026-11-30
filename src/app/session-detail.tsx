@@ -1881,15 +1881,13 @@ export default function SessionDetailScreen() {
                   />
                 </View>
 
-                {/* Tracking ETA Indicators */}
-                {currentStatus === 'trainer_travelling' && (
+                {/* Distance indicator stays on the trainer's own navigation view only */}
+                {currentStatus === 'trainer_travelling' && role === 'trainer' && (
                   <View className="flex-row divide-x divide-slate-900 border-t border-slate-900 bg-slate-900/20">
-                    {role === 'trainer' && (
-                      <View className="flex-1 p-4 items-center">
-                        <Text className="text-slate-400 text-xs font-bold uppercase tracking-wider">Distance Remaining</Text>
-                        <Text className="text-white text-base font-black mt-0.5">{remainingDistance} km</Text>
-                      </View>
-                    )}
+                    <View className="flex-1 p-4 items-center">
+                      <Text className="text-slate-400 text-xs font-bold uppercase tracking-wider">Distance Remaining</Text>
+                      <Text className="text-white text-base font-black mt-0.5">{remainingDistance} km</Text>
+                    </View>
                     <View className="flex-1 p-4 items-center">
                       <Text className="text-slate-400 text-xs font-bold uppercase tracking-wider">Estimated Arrival</Text>
                       <Text className="text-white text-base font-black mt-0.5">~{remainingEta} mins</Text>
@@ -2780,19 +2778,13 @@ export default function SessionDetailScreen() {
                     </View>
                   </>
                 ) : (
-                  <View className="flex-row items-center justify-between flex-1">
-                    <View className="flex-row items-center gap-2.5">
-                      <View className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 items-center justify-center">
-                        <Ionicons name="navigate" size={18} color="#10B981" />
-                      </View>
-                      <View>
-                        <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Live Coach Route</Text>
-                        <Text className="text-white text-xs font-bold">On the way to your venue</Text>
-                      </View>
+                  <View className="flex-row items-center gap-2.5 flex-1">
+                    <View className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 items-center justify-center">
+                      <Ionicons name="navigate" size={18} color="#10B981" />
                     </View>
-                    <View className="items-end">
-                      <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Est. Arrival</Text>
-                      <Text className="text-emerald-400 text-base font-black">~{remainingEta} mins</Text>
+                    <View>
+                      <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Live Coach Route</Text>
+                      <Text className="text-white text-xs font-bold">On the way to your venue</Text>
                     </View>
                   </View>
                 )}
