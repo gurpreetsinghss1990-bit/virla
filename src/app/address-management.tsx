@@ -1,17 +1,49 @@
 import { NativeSwitch } from '../components/NativeSwitch';
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, Pressable, TextInput, Alert, KeyboardAvoidingView, Platform, TextStyle, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import Svg, { Path } from 'react-native-svg';
 import { useUserProfileStore, SavedAddress } from '../store/userProfileStore';
 import { Ionicons, Feather } from '@expo/vector-icons';
-import { ScreenHeader } from '../components/ScreenHeader';
-import { NativeDivider } from '../components/NativeDivider';
-import * as Location from 'expo-location';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { fetchGooglePlacesAutocomplete, fetchGooglePlaceDetails, isValidServiceCoord, reverseGeocodeCoords, AutocompleteSuggestion, getCurrentLocationCoords } from '../utils/distance';
 import { useCoachStore } from '../store/coachStore';
 import { isAreaServedByAnyTrainer } from '../utils/serviceArea';
 import { digitsOnly } from '../utils/inputSafety';
+import { softShadow } from '../utils/shadows';
+
+const FIELD_LABEL_STYLE: TextStyle = {
+  fontFamily: 'Outfit_700Bold',
+  fontSize: 10,
+  lineHeight: 14,
+  letterSpacing: 0.8,
+  color: '#64748B',
+  textTransform: 'uppercase',
+};
+
+const CARD_SURFACE_STYLE: ViewStyle = {
+  backgroundColor: '#FFFFFF',
+  borderRadius: 24,
+  borderWidth: 1,
+  borderColor: '#E2E8F0',
+  padding: 20,
+  ...softShadow({ color: '#0F172A', opacity: 0.04, radius: 12, offsetY: 2 }),
+};
+
+const getInputStyle = (isFocused: boolean): TextStyle => ({
+  fontFamily: 'Inter_400Regular',
+  fontSize: 13,
+  lineHeight: 19,
+  color: '#0F172A',
+  backgroundColor: '#FFFFFF',
+  borderRadius: 16,
+  borderWidth: isFocused ? 1.5 : 1,
+  borderColor: isFocused ? '#E11D48' : '#E2E8F0',
+  paddingHorizontal: 14,
+  paddingVertical: 12,
+});
 
 export default function AddressManagementScreen() {
   const router = useRouter();
@@ -21,6 +53,7 @@ export default function AddressManagementScreen() {
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
 
   // Form states
   const [label, setLabel] = useState<'Home' | 'Office' | 'Gym' | 'Custom'>('Home');
@@ -234,113 +267,354 @@ export default function AddressManagementScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFF8F8' }}>
-      <ScreenHeader 
-        title="Saved Addresses" 
-        category="VIRLA PLACES"
-        rightElement={
-          <Pressable 
-            onPress={() => { if (showForm) { resetForm(); } else { setShowForm(true); } }}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 12, color: '#B80035', letterSpacing: 0.6, textTransform: 'uppercase' }}>
-              {showForm ? 'Cancel' : 'Add New'}
-            </Text>
-          </Pressable>
-        }
-      />
+    <View style={{ flex: 1, backgroundColor: '#F8F9FA' }}>
+      <StatusBar style="dark" />
+
+      {/* Header with Botanical Concierge Watermark */}
+      <View
+        style={{
+          paddingTop: insets.top,
+          backgroundColor: '#F8F9FA',
+          borderBottomWidth: 1,
+          borderBottomColor: 'rgba(226, 232, 240, 0.7)',
+          overflow: 'hidden',
+        }}
+      >
+        {/* Subtle Botanical Leaf Watermark Accent */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            right: -24,
+            top: -32,
+            width: 176,
+            height: 176,
+            opacity: 0.06,
+            transform: [{ rotate: '12deg' }],
+            zIndex: 0,
+          }}
+        >
+          <Svg width="100%" height="100%" viewBox="0 0 200 200" fill="none">
+            <Path
+              d="M100 0 C120 40 180 80 190 130 C198 170 170 195 130 195 C75 195 40 150 35 110 C30 70 70 30 100 0 Z M98 25 C78 70 65 110 70 145 C75 180 110 180 128 175 C98 135 105 85 98 25 Z"
+              fill="#0F172A"
+            />
+          </Svg>
+        </View>
+
+        <View
+          style={{
+            height: 64,
+            paddingHorizontal: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            zIndex: 10,
+          }}
+        >
+          {/* Back & Navigation Title */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              style={({ pressed }) => ({
+                width: 40,
+                height: 40,
+                borderRadius: 9999,
+                backgroundColor: pressed ? '#F1F5F9' : '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transform: [{ scale: pressed ? 0.95 : 1 }],
+                ...softShadow({ color: '#0F172A', opacity: 0.04, radius: 6, offsetY: 1 }),
+              })}
+            >
+              <Ionicons name="arrow-back" size={20} color="#0F172A" />
+            </Pressable>
+
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 6, height: 6, borderRadius: 9999, backgroundColor: '#E11D48' }} />
+                <Text
+                  style={{
+                    fontFamily: 'Outfit_700Bold',
+                    fontSize: 10,
+                    lineHeight: 14,
+                    letterSpacing: 1.0,
+                    color: '#64748B',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  VIRLA PLACES
+                </Text>
+              </View>
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: 'Outfit_700Bold',
+                  fontSize: 16,
+                  lineHeight: 22,
+                  letterSpacing: -0.2,
+                  color: '#0F172A',
+                }}
+              >
+                Saved Addresses
+              </Text>
+            </View>
+          </View>
+
+          {/* Top-right: + Add New pill OR Cancel text */}
+          {showForm ? (
+            <Pressable
+              onPress={resetForm}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Text
+                style={{
+                  fontFamily: 'Outfit_600SemiBold',
+                  fontSize: 13,
+                  lineHeight: 18,
+                  color: '#64748B',
+                }}
+              >
+                Cancel
+              </Text>
+            </Pressable>
+          ) : (
+            <View
+              style={{
+                height: 36,
+                paddingHorizontal: 14,
+                borderRadius: 9999,
+                backgroundColor: '#E11D48',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                ...softShadow({ color: '#E11D48', opacity: 0.2, radius: 8, offsetY: 2 }),
+              }}
+            >
+              <Pressable
+                onPress={() => setShowForm(true)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              >
+                <Feather name="plus" size={15} color="#FFFFFF" />
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: 'Outfit_600SemiBold',
+                    fontSize: 12,
+                    lineHeight: 16,
+                    letterSpacing: 0.3,
+                    color: '#FFFFFF',
+                  }}
+                >
+                  Add New
+                </Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+      </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} className="p-6" contentContainerStyle={{ paddingBottom: 60 }}>
-          <View className="gap-6">
-            
-            <View>
-              <Text style={{ fontFamily: 'Outfit_800Bold', fontSize: 26, lineHeight: 32, color: '#1D1B1B' }}>Addresses</Text>
-              <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 18, color: '#5C3F40', marginTop: 4 }}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingTop: 18,
+            paddingBottom: Math.max(insets.bottom + 24, 36),
+          }}
+        >
+          <View>
+            {/* Hero / Section Title Intro */}
+            <View style={{ paddingBottom: 20 }}>
+              <Text
+                style={{
+                  fontFamily: 'Outfit_700Bold',
+                  fontSize: 24,
+                  lineHeight: 30,
+                  letterSpacing: -0.3,
+                  color: '#0F172A',
+                }}
+              >
+                Addresses
+              </Text>
+              <Text
+                style={{
+                  fontFamily: 'Inter_400Regular',
+                  fontSize: 13,
+                  lineHeight: 20,
+                  color: '#475569',
+                  marginTop: 4,
+                }}
+              >
                 Add, edit, or set default delivery addresses for fitness sessions at home or work.
               </Text>
             </View>
 
             {showForm ? (
               /* Add/Edit Form Panel */
-              <View className="bg-white p-5 rounded-[24px] border border-[#E5E7EB] gap-4">
-                <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 14, color: '#1D1B1B', letterSpacing: 0.4, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: '#F3ECEC' }}>
-                  {editingId ? 'Modify Address Details' : 'New Address Details'}
-                </Text>
+              <View style={CARD_SURFACE_STYLE} className="gap-4">
+                <View style={{ paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
+                  <Text
+                    style={{
+                      fontFamily: 'Outfit_700Bold',
+                      fontSize: 16,
+                      lineHeight: 22,
+                      color: '#0F172A',
+                    }}
+                  >
+                    {editingId ? 'Edit Address' : 'New Address'}
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 18, color: '#64748B', marginTop: 2 }}>
+                    Used for doorstep trainer arrival and service coverage checks.
+                  </Text>
+                </View>
 
                 {/* Label Category Selection */}
                 <View className="gap-2">
-                  <Text className="text-zinc-500 text-[10px] font-bold uppercase">Address Label</Text>
-                  <View className="flex-row gap-2">
-                    {(['Home', 'Office', 'Gym', 'Custom'] as const).map((l) => (
-                      <Pressable
-                        key={l}
-                        onPress={() => setLabel(l)}
-                        className={`px-3.5 py-2 rounded-xl border ${
-                          label === l ? 'bg-zinc-950 border-zinc-950' : 'bg-[#F7F8FC] border-zinc-200'
-                        }`}
-                      >
-                        <Text className={`text-[10px] font-bold uppercase ${
-                          label === l ? 'text-white' : 'text-zinc-650'
-                        }`}>{l}</Text>
-                      </Pressable>
-                    ))}
+                  <Text style={FIELD_LABEL_STYLE}>Address Label</Text>
+                  <View className="flex-row flex-wrap gap-2">
+                    {(['Home', 'Office', 'Gym', 'Custom'] as const).map((l) => {
+                      const isSelected = label === l;
+                      return (
+                        <Pressable
+                          key={l}
+                          onPress={() => setLabel(l)}
+                          style={{
+                            height: 34,
+                            paddingHorizontal: 14,
+                            borderRadius: 9999,
+                            borderWidth: 1,
+                            borderColor: isSelected ? '#0F172A' : '#E2E8F0',
+                            backgroundColor: isSelected ? '#0F172A' : '#FFFFFF',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontFamily: 'Outfit_600SemiBold',
+                              fontSize: 12,
+                              lineHeight: 16,
+                              color: isSelected ? '#FFFFFF' : '#475569',
+                            }}
+                          >
+                            {l}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 </View>
 
-                <View className="gap-1">
-                  <Text className="text-zinc-500 text-[10px] font-bold uppercase">Location Nickname</Text>
+                <View className="gap-1.5">
+                  <Text style={FIELD_LABEL_STYLE}>Location Nickname</Text>
                   <TextInput
                     maxLength={250}
                     value={name}
                     onChangeText={setName}
-                    placeholder="e.g. My Residence, Worli HQ"
-                    className="border border-[#E5E7EB] bg-white p-3.5 rounded-[16px] text-sm" style={{ fontFamily: 'Inter_500Medium', fontSize: 13, color: '#1D1B1B' }}
+                    onFocus={() => setFocusedField('name')}
+                    onBlur={() => setFocusedField(null)}
+                    placeholder="e.g. Home, Workplace / Office"
+                    placeholderTextColor="#94A3B8"
+                    style={getInputStyle(focusedField === 'name')}
                   />
                 </View>
 
-                <View className="gap-1">
-                  <Text className="text-zinc-500 text-[10px] font-bold uppercase">Flat / Building name</Text>
+                <View className="gap-1.5">
+                  <Text style={FIELD_LABEL_STYLE}>Flat / Building Name</Text>
                   <TextInput
                     maxLength={250}
                     value={building}
                     onChangeText={setBuilding}
+                    onFocus={() => setFocusedField('building')}
+                    onBlur={() => setFocusedField(null)}
                     placeholder="Flat 12A, Sea Tower"
-                    className="border border-[#E5E7EB] bg-white p-3.5 rounded-[16px] text-sm" style={{ fontFamily: 'Inter_500Medium', fontSize: 13, color: '#1D1B1B' }}
+                    placeholderTextColor="#94A3B8"
+                    style={getInputStyle(focusedField === 'building')}
                   />
                 </View>
 
                 {/* Search Address / Autocomplete */}
-                <View className="gap-1.5 bg-[#FFF1F2] border border-[#F3D3D7] p-3 rounded-2xl">
-                  <Text className="text-zinc-500 text-[10px] font-bold uppercase">Resolve Workout Address</Text>
-                  
+                <View
+                  style={{
+                    backgroundColor: '#F8F9FA',
+                    borderColor: '#E2E8F0',
+                    borderWidth: 1,
+                    borderRadius: 16,
+                    padding: 14,
+                    gap: 10,
+                  }}
+                >
+                  <Text style={FIELD_LABEL_STYLE}>Resolve Workout Address</Text>
+
                   <Pressable
                     onPress={handleUseCurrentLocation}
                     disabled={isSearching}
-                    className="bg-white border border-[#E5BDBE] py-2.5 rounded-xl flex-row justify-center items-center gap-2"
+                    style={({ pressed }) => ({
+                      backgroundColor: pressed ? '#F1F5F9' : '#FFFFFF',
+                      borderColor: '#E2E8F0',
+                      borderWidth: 1,
+                      borderRadius: 9999,
+                      paddingVertical: 10,
+                      flexDirection: 'row',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      gap: 8,
+                    })}
                   >
-                    <Feather name="navigation" size={12} color="#B80035" />
-                    <Text className="text-[#B80035] text-[10px] font-bold uppercase tracking-wider">Use Current Location</Text>
+                    <Feather name="navigation" size={13} color="#E11D48" />
+                    <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 12, lineHeight: 16, color: '#0F172A' }}>
+                      Use Current Location
+                    </Text>
                   </Pressable>
 
                   <TextInput
                     maxLength={250}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
+                    onFocus={() => setFocusedField('search')}
+                    onBlur={() => setFocusedField(null)}
                     placeholder="Search address..."
-                    className="border border-[#E5E7EB] bg-white p-3 rounded-[16px] text-xs font-semibold text-zinc-900"
+                    placeholderTextColor="#94A3B8"
+                    style={getInputStyle(focusedField === 'search')}
                   />
 
                   {suggestions.length > 0 && (
-                    <View className="bg-white rounded-xl overflow-hidden mt-1 py-1 max-h-40">
+                    <View
+                      style={{
+                        backgroundColor: '#FFFFFF',
+                        borderRadius: 16,
+                        borderWidth: 1,
+                        borderColor: '#E2E8F0',
+                        overflow: 'hidden',
+                        maxHeight: 168,
+                      }}
+                    >
                       {suggestions.map((item, idx) => (
                         <Pressable
                           key={idx}
                           onPress={() => handleSelectSuggestion(item)}
-                          className="p-3 border-b border-zinc-100 flex-row items-center gap-2"
+                          style={{
+                            padding: 12,
+                            borderBottomWidth: idx < suggestions.length - 1 ? 1 : 0,
+                            borderBottomColor: '#F1F5F9',
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
                         >
-                          <Feather name="map-pin" size={10} color="#6B7280" />
-                          <Text className="text-zinc-700 text-[10px] font-bold flex-1" numberOfLines={2}>
+                          <Feather name="map-pin" size={12} color="#64748B" />
+                          <Text
+                            style={{ fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 17, color: '#0F172A', flex: 1 }}
+                            numberOfLines={2}
+                          >
                             {item.description}
                           </Text>
                         </Pressable>
@@ -349,160 +623,398 @@ export default function AddressManagementScreen() {
                   )}
 
                   {lat !== undefined && lng !== undefined && (
-                    <View className="flex-row items-center gap-1.5 mt-1">
-                      <Ionicons name="checkmark-circle" size={14} color="#10B981" />
-                      <Text className="text-[#10B981] text-[10px] font-bold uppercase">Location selected</Text>
+                    <View className="flex-row items-center gap-1.5">
+                      <Ionicons name="checkmark-circle" size={15} color="#059669" />
+                      <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 11, lineHeight: 14, color: '#059669' }}>
+                        Location verified
+                      </Text>
                     </View>
                   )}
 
                   {lat !== undefined && lng !== undefined && coaches.length > 0 && (
-                    <View className={`flex-row items-center gap-1.5 mt-1.5 px-2.5 py-2 rounded-xl border ${
-                      isOutsideCoverage ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'
-                    }`}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 8,
+                        paddingHorizontal: 12,
+                        paddingVertical: 9,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        backgroundColor: isOutsideCoverage ? '#FFF1F2' : '#ECFDF5',
+                        borderColor: isOutsideCoverage ? '#FFE4E6' : '#A7F3D0',
+                      }}
+                    >
                       <Ionicons
                         name={isOutsideCoverage ? 'close-circle' : 'shield-checkmark'}
-                        size={13}
+                        size={14}
                         color={isOutsideCoverage ? '#E11D48' : '#059669'}
                       />
-                      <Text className={`text-[10px] font-bold uppercase tracking-wider ${
-                        isOutsideCoverage ? 'text-rose-600' : 'text-emerald-700'
-                      }`}>
-                        {isOutsideCoverage ? 'Outside Virla Service Area' : 'Virla Service Area Active'}
+                      <Text
+                        style={{
+                          fontFamily: 'Outfit_600SemiBold',
+                          fontSize: 11,
+                          lineHeight: 14,
+                          color: isOutsideCoverage ? '#E11D48' : '#059669',
+                        }}
+                      >
+                        {isOutsideCoverage ? 'Outside Virla Service Area' : 'Doorstep workout access verified'}
                       </Text>
                     </View>
                   )}
                 </View>
 
-                <View className="gap-1">
-                  <Text className="text-zinc-500 text-[10px] font-bold uppercase">Street / Locality</Text>
+                <View className="gap-1.5">
+                  <Text style={FIELD_LABEL_STYLE}>Street / Locality</Text>
                   <TextInput
                     maxLength={250}
                     value={street}
                     onChangeText={setStreet}
+                    onFocus={() => setFocusedField('street')}
+                    onBlur={() => setFocusedField(null)}
                     placeholder="e.g. Worli Sea Face road"
-                    className="border border-[#E5E7EB] bg-white p-3.5 rounded-[16px] text-sm" style={{ fontFamily: 'Inter_500Medium', fontSize: 13, color: '#1D1B1B' }}
+                    placeholderTextColor="#94A3B8"
+                    style={getInputStyle(focusedField === 'street')}
                   />
                 </View>
 
-                <View className="gap-1">
-                  <Text className="text-zinc-500 text-[10px] font-bold uppercase">Landmark (Optional)</Text>
+                <View className="gap-1.5">
+                  <Text style={FIELD_LABEL_STYLE}>Access Note / Landmark (Optional)</Text>
                   <TextInput
                     maxLength={250}
                     value={landmark}
                     onChangeText={setLandmark}
-                    placeholder="e.g. Opposite Trident Hotel"
-                    className="border border-[#E5E7EB] bg-white p-3.5 rounded-[16px] text-sm" style={{ fontFamily: 'Inter_500Medium', fontSize: 13, color: '#1D1B1B' }}
+                    onFocus={() => setFocusedField('landmark')}
+                    onBlur={() => setFocusedField(null)}
+                    placeholder="e.g. Reception check-in required"
+                    placeholderTextColor="#94A3B8"
+                    style={getInputStyle(focusedField === 'landmark')}
                   />
                 </View>
 
                 <View className="flex-row gap-3">
-                  <View className="flex-1 gap-1">
-                    <Text className="text-zinc-500 text-[10px] font-bold uppercase">City</Text>
+                  <View className="flex-1 gap-1.5">
+                    <Text style={FIELD_LABEL_STYLE}>City</Text>
                     <TextInput
                       maxLength={250}
                       value={city}
                       onChangeText={setCity}
+                      onFocus={() => setFocusedField('city')}
+                      onBlur={() => setFocusedField(null)}
                       placeholder="Mumbai"
-                      className="border border-[#E5E7EB] bg-white p-3.5 rounded-[16px] text-sm" style={{ fontFamily: 'Inter_500Medium', fontSize: 13, color: '#1D1B1B' }}
+                      placeholderTextColor="#94A3B8"
+                      style={getInputStyle(focusedField === 'city')}
                     />
                   </View>
-                  <View className="flex-1 gap-1">
-                    <Text className="text-zinc-500 text-[10px] font-bold uppercase">PIN Code</Text>
+                  <View className="flex-1 gap-1.5">
+                    <Text style={FIELD_LABEL_STYLE}>PIN Code</Text>
                     <TextInput
                       value={pinCode}
                       onChangeText={(v) => setPinCode(digitsOnly(v, 6))}
+                      onFocus={() => setFocusedField('pinCode')}
+                      onBlur={() => setFocusedField(null)}
                       placeholder="400030"
+                      placeholderTextColor="#94A3B8"
                       keyboardType="numeric"
                       maxLength={6}
-                      className="border border-[#E5E7EB] bg-white p-3.5 rounded-[16px] text-sm" style={{ fontFamily: 'Inter_500Medium', fontSize: 13, color: '#1D1B1B' }}
+                      style={getInputStyle(focusedField === 'pinCode')}
                     />
                   </View>
                 </View>
 
-                <View className="flex-row justify-between items-center py-2">
-                  <Text className="text-zinc-950 text-xs font-black uppercase">Set Default Address</Text>
+                <View className="flex-row justify-between items-center py-1">
+                  <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 13, lineHeight: 18, color: '#0F172A' }}>
+                    Set as default address
+                  </Text>
                   <NativeSwitch value={isDefault} onValueChange={setIsDefault} />
                 </View>
 
                 <Pressable
                   onPress={handleSave}
                   disabled={coaches.length > 0 && isOutsideCoverage}
-                  className={`w-full py-4 rounded-2xl items-center justify-center mt-2 shadow-xs ${
-                    coaches.length > 0 && isOutsideCoverage ? 'bg-zinc-300' : 'bg-[#E11D48]'
-                  }`}
+                  style={({ pressed }) => {
+                    const isDisabled = coaches.length > 0 && isOutsideCoverage;
+                    return {
+                      width: '100%',
+                      height: 48,
+                      borderRadius: 9999,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginTop: 4,
+                      backgroundColor: isDisabled ? '#E2E8F0' : pressed ? '#BE123C' : '#E11D48',
+                      transform: [{ scale: pressed && !isDisabled ? 0.98 : 1 }],
+                      ...(!isDisabled ? softShadow({ color: '#E11D48', opacity: 0.2, radius: 8, offsetY: 2 }) : {}),
+                    };
+                  }}
                 >
-                  <Text className={`text-xs font-black uppercase ${
-                    coaches.length > 0 && isOutsideCoverage ? 'text-zinc-500' : 'text-white'
-                  }`}>
+                  <Text
+                    style={{
+                      fontFamily: 'Outfit_600SemiBold',
+                      fontSize: 14,
+                      lineHeight: 18,
+                      color: coaches.length > 0 && isOutsideCoverage ? '#94A3B8' : '#FFFFFF',
+                    }}
+                  >
                     {coaches.length > 0 && isOutsideCoverage
                       ? 'Outside Service Area'
                       : (editingId ? 'Update Address' : 'Save Address')}
                   </Text>
                 </Pressable>
               </View>
+            ) : addresses.length === 0 ? (
+              /* Empty State */
+              <View style={[CARD_SURFACE_STYLE, { alignItems: 'center', paddingVertical: 32 }]} className="gap-4">
+                <View
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 9999,
+                    backgroundColor: '#F1F5F9',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Feather name="map-pin" size={18} color="#64748B" />
+                </View>
+                <View className="items-center gap-1">
+                  <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 16, lineHeight: 22, color: '#0F172A' }}>
+                    No Saved Addresses
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 20, color: '#475569', textAlign: 'center' }}>
+                    Save your home or office address for faster doorstep session bookings.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setShowForm(true)}
+                  style={({ pressed }) => ({
+                    height: 44,
+                    paddingHorizontal: 24,
+                    borderRadius: 9999,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: pressed ? '#BE123C' : '#E11D48',
+                    transform: [{ scale: pressed ? 0.98 : 1 }],
+                    ...softShadow({ color: '#E11D48', opacity: 0.2, radius: 8, offsetY: 2 }),
+                  })}
+                >
+                  <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 13, lineHeight: 18, color: '#FFFFFF' }}>
+                    Add New Address
+                  </Text>
+                </Pressable>
+              </View>
             ) : (
-              /* Address List View */
-              <View className="gap-4">
-                {addresses.map((addr) => (
-                  <View
-                    key={addr.id}
-                    className="bg-white p-5 rounded-[24px] border border-[#E5E7EB] gap-3.5 shadow-sm"
-                  >
-                    <View className="flex-row justify-between items-start">
-                      <View className="gap-0.5 flex-1 pr-3">
-                        <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 15, color: '#1D1B1B' }}>{addr.name}</Text>
-                        <Text className="text-zinc-400 text-[8px] font-bold uppercase mt-0.5">{addr.label}</Text>
-                      </View>
-                      {addr.isDefault && (
-                        <View className="bg-emerald-50 border border-emerald-150 px-2 py-0.5 rounded-full">
-                          <Text className="text-emerald-600 text-[9px] font-bold uppercase">Default</Text>
+              /* Saved Location Cards Stack */
+              <View style={{ gap: 14 }}>
+                {addresses.map((addr) => {
+                  const isVerified = Boolean(addr.lat && addr.lng);
+                  const fullAddress = [addr.building, addr.street, addr.city, addr.pinCode].filter(Boolean).join(', ');
+
+                  return (
+                    <View key={addr.id} style={CARD_SURFACE_STYLE}>
+                      {/* Card Header Row */}
+                      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                          <View
+                            style={{
+                              width: 32,
+                              height: 32,
+                              borderRadius: 9999,
+                              backgroundColor: '#F1F5F9',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {addr.label === 'Office' ? (
+                              <MaterialCommunityIcons name="office-building-outline" size={17} color="#64748B" />
+                            ) : addr.label === 'Gym' ? (
+                              <MaterialCommunityIcons name="dumbbell" size={16} color="#64748B" />
+                            ) : (
+                              <Feather name="home" size={16} color="#64748B" />
+                            )}
+                          </View>
+
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, flexWrap: 'wrap' }}>
+                            <Text
+                              style={{
+                                fontFamily: 'Outfit_700Bold',
+                                fontSize: 16,
+                                lineHeight: 22,
+                                letterSpacing: -0.2,
+                                color: '#0F172A',
+                              }}
+                            >
+                              {addr.name}
+                            </Text>
+                            {addr.isDefault && (
+                              <View
+                                style={{
+                                  paddingHorizontal: 8,
+                                  paddingVertical: 2,
+                                  borderRadius: 9999,
+                                  backgroundColor: '#FFF1F2',
+                                }}
+                              >
+                                <Text
+                                  style={{
+                                    fontFamily: 'Outfit_700Bold',
+                                    fontSize: 10,
+                                    lineHeight: 14,
+                                    letterSpacing: 0.6,
+                                    color: '#E11D48',
+                                    textTransform: 'uppercase',
+                                  }}
+                                >
+                                  Default
+                                </Text>
+                              </View>
+                            )}
+                          </View>
                         </View>
-                      )}
-                    </View>
 
-                    <View className="gap-1 pl-1">
-                      <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: '#475569' }}>
-                        {addr.building}, {addr.street}
-                      </Text>
-                      {addr.landmark ? <Text className="text-zinc-450 text-[10px] font-medium italic">Landmark: {addr.landmark}</Text> : null}
-                      <Text className="text-zinc-500 text-[10px] font-semibold">
-                        {addr.city} - {addr.pinCode}
-                      </Text>
-                    </View>
+                        {isVerified ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 2 }}>
+                            <MaterialCommunityIcons name="check-decagram-outline" size={15} color="#059669" />
+                            <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 12, lineHeight: 16, color: '#059669' }}>
+                              Verified
+                            </Text>
+                          </View>
+                        ) : (
+                          <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 12, lineHeight: 16, color: '#64748B', paddingTop: 2 }}>
+                            {addr.label}
+                          </Text>
+                        )}
+                      </View>
 
-                    <NativeDivider color="#F4F4F5" />
-
-                    <View className="flex-row gap-3">
-                      <Pressable
-                        onPress={() => handleEdit(addr)}
-                        className="flex-1 bg-zinc-50 py-2.5 rounded-xl items-center flex-row justify-center gap-1.5"
+                      {/* Address Body */}
+                      <Text
+                        style={{
+                          fontFamily: 'Inter_400Regular',
+                          fontSize: 13,
+                          lineHeight: 20,
+                          color: '#475569',
+                          paddingLeft: 40,
+                          marginBottom: 12,
+                        }}
                       >
-                        <Feather name="edit" size={11} color="#101828" />
-                        <Text className="text-zinc-950 text-[10px] font-bold uppercase">Edit</Text>
-                      </Pressable>
+                        {fullAddress}
+                      </Text>
 
-                      {!addr.isDefault && (
+                      {/* Subtle Note */}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 40, marginBottom: 16 }}>
+                        {addr.landmark ? (
+                          <>
+                            <Feather name="info" size={14} color="#B45309" />
+                            <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 16, color: '#64748B', flex: 1 }}>
+                              {addr.landmark}
+                            </Text>
+                          </>
+                        ) : (
+                          <>
+                            <MaterialCommunityIcons
+                              name={isVerified ? 'dumbbell' : 'information-outline'}
+                              size={15}
+                              color={isVerified ? '#059669' : '#B45309'}
+                            />
+                            <Text style={{ fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 16, color: '#64748B', flex: 1 }}>
+                              {isVerified ? 'Doorstep workout access verified' : 'Location coordinates pending'}
+                            </Text>
+                          </>
+                        )}
+                      </View>
+
+                      {/* Action Row */}
+                      <View
+                        style={{
+                          paddingTop: 12,
+                          borderTopWidth: 1,
+                          borderTopColor: 'rgba(226, 232, 240, 0.6)',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                          <View
+                            style={{
+                              height: 32,
+                              paddingHorizontal: 12,
+                              borderRadius: 9999,
+                              backgroundColor: '#F1F5F9',
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Pressable
+                              onPress={() => handleEdit(addr)}
+                              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                            >
+                              <Feather name="edit-2" size={13} color="#64748B" />
+                              <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 12, lineHeight: 16, color: '#0F172A' }}>
+                                Edit
+                              </Text>
+                            </Pressable>
+                          </View>
+
+                          {addr.isDefault ? (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              <View style={{ width: 6, height: 6, borderRadius: 9999, backgroundColor: '#E11D48' }} />
+                              <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 12, lineHeight: 16, color: '#64748B' }}>
+                                Current default
+                              </Text>
+                            </View>
+                          ) : (
+                            <View
+                              style={{
+                                height: 32,
+                                paddingHorizontal: 12,
+                                borderRadius: 9999,
+                                backgroundColor: '#FFFFFF',
+                                borderWidth: 1,
+                                borderColor: '#E2E8F0',
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                ...softShadow({ color: '#0F172A', opacity: 0.03, radius: 4, offsetY: 1 }),
+                              }}
+                            >
+                              <Pressable
+                                onPress={() => setDefaultAddress(addr.id)}
+                                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                              >
+                                <Feather name="circle" size={13} color="#64748B" />
+                                <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 12, lineHeight: 16, color: '#0F172A' }}>
+                                  Make Default
+                                </Text>
+                              </Pressable>
+                            </View>
+                          )}
+                        </View>
+
                         <Pressable
-                          onPress={() => setDefaultAddress(addr.id)}
-                          className="flex-1 bg-zinc-50 py-2.5 rounded-xl items-center flex-row justify-center gap-1.5"
+                          onPress={() => handleDelete(addr.id)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          style={({ pressed }) => ({
+                            width: 32,
+                            height: 32,
+                            borderRadius: 9999,
+                            backgroundColor: pressed ? '#FFF1F2' : 'transparent',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            transform: [{ scale: pressed ? 0.95 : 1 }],
+                          })}
                         >
-                          <Feather name="check" size={11} color="#B80035" />
-                          <Text className="text-[#B80035] text-[10px] font-bold uppercase">Make Default</Text>
+                          <Feather name="trash-2" size={16} color="#64748B" />
                         </Pressable>
-                      )}
-
-                      <Pressable
-                        onPress={() => handleDelete(addr.id)}
-                        className="w-10 bg-rose-50 border border-rose-100 py-2.5 rounded-xl items-center justify-center"
-                      >
-                        <Feather name="trash-2" size={12} color="#EF4444" />
-                      </Pressable>
+                      </View>
                     </View>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             )}
-
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
