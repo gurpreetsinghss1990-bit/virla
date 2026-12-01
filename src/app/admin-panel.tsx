@@ -430,7 +430,13 @@ export default function AdminPanelScreen() {
       });
 
       if (error) {
-        Alert.alert('Error', error.message || 'Failed to confirm the booking.');
+        const pastSlot = /in the past/i.test(error.message || '');
+        Alert.alert(
+          pastSlot ? 'Cannot confirm' : 'Error',
+          pastSlot
+            ? 'This enquiry slot has already passed. Ask the customer to rebook, then confirm the new slot.'
+            : error.message || 'Failed to confirm the booking.'
+        );
         return;
       }
 
