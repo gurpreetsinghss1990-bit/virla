@@ -230,6 +230,7 @@ export default function MembershipScreen() {
   const insets = useSafeAreaInsets();
   const footerInset = Math.max((insets.bottom || 0) + (Platform.OS === 'android' ? 24 : 8), Platform.OS === 'android' ? 36 : 14);
   const { creditBalance } = useWalletStore();
+  const { user } = useUserStore();
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [activeCategory, setActiveCategory] = useState<'individual' | 'couple'>('individual');
@@ -240,10 +241,7 @@ export default function MembershipScreen() {
     const fetchPlans = async () => {
       try {
         const { data, error } = await supabase
-          .from('pricing_plans')
-          .select('*')
-          .eq('is_active', true)
-          .order('sort_order', { ascending: true });
+          .rpc('get_pricing_plans_for_user', { p_user_id: user?.id || null });
 
         if (!error && data && data.length > 0 && mounted) {
           const mapped: Plan[] = data.map((row: any) => ({
@@ -275,7 +273,7 @@ export default function MembershipScreen() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [user?.id]);
 
   const activePlans = useMemo(() => {
     return plans.filter((p) => p.category === activeCategory);
