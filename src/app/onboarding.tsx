@@ -18,6 +18,7 @@ import Animated, {
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useUserStore } from '../store/userStore';
 import { PageIndicator } from '../presentation/components/PageIndicator';
+import { BUNNY_CDN_ASSETS } from '../services/bunnyCdnService';
 import { softShadow } from '../utils/shadows';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -85,6 +86,16 @@ export default function OnboardingScreen() {
       { scale: 1.05 },
     ],
   }));
+
+  // Prefetch BunnyCDN onboarding images into memory-disk cache
+  useEffect(() => {
+    ExpoImage.prefetch([
+      BUNNY_CDN_ASSETS.ONBOARDING_ATHLETE_BG,
+      BUNNY_CDN_ASSETS.ONBOARDING_ATHLETE_PERSON,
+      BUNNY_CDN_ASSETS.ONBOARDING_BOOKED_SESSIONS,
+      BUNNY_CDN_ASSETS.ONBOARDING_LEFT_PHONE,
+    ], 'memory-disk');
+  }, []);
 
   // Button entry animation on 3rd slide
   useEffect(() => {
@@ -211,7 +222,7 @@ export default function OnboardingScreen() {
             ]}
           >
             <ExpoImage
-              source={require('../../assets/images/booked_sessions_3d_transparent.webp')}
+              source={{ uri: BUNNY_CDN_ASSETS.ONBOARDING_BOOKED_SESSIONS }}
               style={{ width: '100%', height: '100%' }}
               contentFit="contain"
               priority="high"
@@ -231,7 +242,7 @@ export default function OnboardingScreen() {
             }}
           >
             <ExpoImage
-              source={require('../../assets/images/left_edge_emerging_phone_transparent.webp')}
+              source={{ uri: BUNNY_CDN_ASSETS.ONBOARDING_LEFT_PHONE }}
               style={{
                 width: Math.min(SCREEN_WIDTH * 1.05, 440),
                 height: '100%',
@@ -255,7 +266,7 @@ export default function OnboardingScreen() {
       {/* PERSISTENT STUDIO BACKGROUND IMAGE */}
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
         <ExpoImage
-          source={require('../../assets/images/athlete_background_clean.jpg')}
+          source={{ uri: BUNNY_CDN_ASSETS.ONBOARDING_ATHLETE_BG }}
           style={{ width: SCREEN_WIDTH, height: '100%' }}
           contentFit="cover"
           priority="high"
@@ -293,7 +304,7 @@ export default function OnboardingScreen() {
         ]}
       >
         <ExpoImage
-          source={require('../../assets/images/athlete_person_transparent.webp')}
+          source={{ uri: BUNNY_CDN_ASSETS.ONBOARDING_ATHLETE_PERSON }}
           style={{
             width: SCREEN_WIDTH * 0.95,
             height: SCREEN_HEIGHT * 0.72,
