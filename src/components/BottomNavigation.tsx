@@ -1,11 +1,10 @@
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { Animated, Dimensions, StyleSheet, Text, Pressable, View, Platform } from 'react-native';
-import Svg, { Defs, LinearGradient, RadialGradient, Stop, Rect, Line } from 'react-native-svg';
+import React, { useEffect, useRef, useCallback, useMemo } from 'react';
+import { Animated, StyleSheet, Text, Pressable, View, Platform } from 'react-native';
+import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Database } from '../database/Database';
 import { useBookingStore } from '../store/bookingStore';
 import { useNotificationStore } from '../store/notificationStore';
 import { useUserStore } from '../store/userStore';
