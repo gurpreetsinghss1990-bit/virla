@@ -21,6 +21,7 @@ import { PayPhiService } from '../services/payphiService';
 import { useUserStore } from '../store/userStore';
 import { useWalletStore } from '../store/walletStore';
 import { PlanCard, type Plan } from '../components/PlanCard';
+import { supabase } from '../database/supabaseClient';
 
 import { softShadow } from '../utils/shadows';
 const PLANS: Plan[] = [
@@ -232,10 +233,53 @@ export default function MembershipScreen() {
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [activeCategory, setActiveCategory] = useState<'individual' | 'couple'>('individual');
+  const [plans, setPlans] = useState<Plan[]>(PLANS);
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchPlans = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('pricing_plans')
+          .select('*')
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true });
+
+        if (!error && data && data.length > 0 && mounted) {
+          const mapped: Plan[] = data.map((row: any) => ({
+            id: row.id,
+            name: row.name,
+            credits: row.credits,
+            price: row.price,
+            originalPrice: row.original_price ?? undefined,
+            savings: row.savings ?? undefined,
+            gstText: row.gst_text,
+            gstVal: row.gst_val,
+            amountVal: row.amount_val,
+            finalPrice: row.final_price,
+            perSessionText: row.per_session_text,
+            idealFor: row.ideal_for,
+            bulletPoints: Array.isArray(row.bullet_points) ? row.bullet_points : [],
+            badge: row.badge ?? undefined,
+            ribbon: row.ribbon ?? undefined,
+            category: row.category,
+            isHighlighted: Boolean(row.is_highlighted),
+          }));
+          setPlans(mapped);
+        }
+      } catch (err) {
+        console.warn('[Membership] Failed to fetch pricing_plans from backend:', err);
+      }
+    };
+    fetchPlans();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const activePlans = useMemo(() => {
-    return PLANS.filter((p) => p.category === activeCategory);
-  }, [activeCategory]);
+    return plans.filter((p) => p.category === activeCategory);
+  }, [activeCategory, plans]);
 
   // Selection states - null initially, user selects manually
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
@@ -730,7 +774,7 @@ export default function MembershipScreen() {
               <Text className="text-zinc-300 text-[10px]">•</Text>
               <Text className="text-zinc-400 text-[11px] font-normal">Price:</Text>
               <Text style={{ color: '#E11D48' }} className="text-[13.5px] font-black tracking-tight">
-                {selectedPlan.price}
+                {selectedPlan.gstText || `${selectedPlan.price} + 5% GST`}
               </Text>
             </View>
           </View>
