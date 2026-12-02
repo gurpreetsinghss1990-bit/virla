@@ -161,8 +161,29 @@ Deno.serve(async (req) => {
       bodyUserId = undefined;
     }
 
-    const userId = getRequestUserId(req) || bodyUserId || null;
-    console.log(`[create-payment-order] Incoming request for plan: ${planId}, caller: ${userId}`);
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    // Identity comes from the signed session token issued at login; a bare
+    // x-user-id is only a transitional fallback for older builds.
+    let sessionUserId: string | null = null;
+    const sessionToken = (req.headers.get('x-session-token') || '').trim();
+    if (sessionToken) {
+      const { data: resolved, error: resolveError } = await supabase.rpc('resolve_session_user', {
+        p_token: sessionToken,
+      });
+      if (resolveError) {
+        console.warn('[create-payment-order] Session lookup failed:', resolveError.message);
+      } else if (typeof resolved === 'string' && resolved.length > 0) {
+        sessionUserId = resolved;
+      }
+    } else {
+      console.warn('[create-payment-order] No session token; using legacy identity fallback.');
+    }
+
+    const userId = sessionUserId || getRequestUserId(req) || bodyUserId || null;
+    console.log(`[create-payment-order] Incoming request for plan: ${planId}, caller: ${userId}, verified: ${Boolean(sessionUserId)}`);
 
     if (!userId) {
       console.warn('[create-payment-order] No user identity found on request.');
@@ -179,12 +200,26 @@ Deno.serve(async (req) => {
       });
     }
 
-    const plan = AUTHORIZED_PLANS[planId];
+    let plan = AUTHORIZED_PLANS[planId];
     if (!plan) {
       return new Response(JSON.stringify({ error: `Invalid planId: ${planId}` }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
+    }
+
+    // 1st-booking 50% offer on SINGLE SESSION: claimed atomically server-side,
+    // so the amount charged always matches the price the app showed.
+    if (planId === 'plan-ind-1') {
+      const { data: claimed, error: claimError } = await supabase.rpc('claim_first_session_discount', {
+        p_user_id: userId,
+      });
+      if (claimError) {
+        console.warn('[create-payment-order] Discount check failed, charging full price:', claimError.message);
+      } else if (claimed === true) {
+        plan = { ...plan, amountVal: '749.00', gstVal: '37.00', totalPrice: '786.00' };
+        console.log('[create-payment-order] 1st-booking 50% offer applied');
+      }
     }
 
     const envType = 'PROD';
@@ -208,10 +243,6 @@ Deno.serve(async (req) => {
     const secureToken = await computeHmacSHA256Hex(tokenInput, secretKey);
 
     // Save pending payment record to database via Service Role Supabase Client
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
     const { error: dbError } = await supabase
       .from('credit_transactions')
       .insert({
