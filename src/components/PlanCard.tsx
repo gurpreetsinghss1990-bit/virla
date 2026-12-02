@@ -142,8 +142,13 @@ function PlanCardBase({ plan, isExpanded, buddyNotice, hasCredits, onPress, onBl
           <View style={{ alignItems: 'flex-end', flexDirection: 'row', gap: 6 }}>
             <View style={{ alignItems: 'flex-end' }}>
               {plan.originalPrice && (
-                <Text style={{ fontSize: 11, color: '#A1A1AA', textDecorationLine: 'line-through', fontFamily: 'Inter_500Medium' }}>
+                <Text style={{ fontSize: 11, color: '#E11D48', textDecorationLine: 'line-through', fontFamily: 'Inter_600SemiBold' }}>
                   {plan.originalPrice}
+                </Text>
+              )}
+              {plan.id === 'plan-ind-1' && plan.savings && plan.originalPrice && (
+                <Text style={{ fontSize: 10, color: '#E11D48', fontFamily: 'Inter_700Bold', marginTop: 1 }}>
+                  {plan.savings}
                 </Text>
               )}
               <Text style={{
