@@ -913,12 +913,15 @@ export default function GetStartedScreen() {
                   }}
                 />
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                   style={{
                     fontFamily: 'Outfit_700Bold',
-                    fontSize: 10.5,
-                    letterSpacing: 1.2,
+                    fontSize: 9.5,
+                    letterSpacing: 0.8,
                     color: '#1E293B',
                     textTransform: 'uppercase',
+                    flexShrink: 1,
                     paddingRight: 2,
                   }}
                 >
