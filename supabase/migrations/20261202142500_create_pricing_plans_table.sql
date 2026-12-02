@@ -64,11 +64,11 @@ INSERT INTO public.pricing_plans (
     'BEST VALUE', NULL, 'individual', false, 4
 ),
 (
-    'plan-ind-trial', 'FIRST-TIME TRIAL', 1, '₹499', '₹1,499', '67% off',
-    '₹499 + 5% GST', '₹25', '₹499', '₹524', '1 trial session',
-    'One-time trial for new Virla members',
-    '["Full 60-min home session","Certified coach assessment","All equipment included","One-time new user offer"]'::jsonb,
-    'TRIAL', NULL, 'individual', false, 5
+    'plan-ind-addon-buddy', 'WORKOUT BUDDY', 1, '₹499', NULL, 'Bring a friend',
+    '₹499 + 5% GST', '₹25', '₹499', '₹524', 'per session add-on',
+    'Bring a partner or friend to your solo session',
+    '["Shared 60-min workout at same venue","Train together with 1 private coach","Valid as an add-on per session"]'::jsonb,
+    'OPTIONAL ADD-ON', NULL, 'individual', false, 5
 ),
 (
     'plan-cpl-1', 'COUPLE SINGLE', 1, '₹1,899', NULL, '2-person session',
@@ -99,3 +99,4 @@ INSERT INTO public.pricing_plans (
     'BEST VALUE', NULL, 'couple', false, 9
 )
 ON CONFLICT (id) DO NOTHING;
+
