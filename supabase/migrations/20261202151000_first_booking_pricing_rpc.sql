@@ -64,3 +64,4 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_pricing_plans_for_user(TEXT) TO anon, authenticated;
+

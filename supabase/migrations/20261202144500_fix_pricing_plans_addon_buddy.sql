@@ -11,3 +11,4 @@ INSERT INTO public.pricing_plans (
     '["Shared 60-min workout at same venue","Train together with 1 private coach","Valid as an add-on per session"]'::jsonb,
     'OPTIONAL ADD-ON', NULL, 'individual', false, 5
 ) ON CONFLICT (id) DO NOTHING;
+
