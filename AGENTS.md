@@ -181,3 +181,35 @@ Lots created before that migration keep the expiry they were granted with.
   version of the text guard and supersedes both of the above. It also clamps
   only the columns a client actually changed on UPDATE, so an existing value
   that is longer than the new cap is never truncated behind the user's back.
+
+# IDENTITY HARD RULES — a user id is never proof of who is calling
+
+Identity is issued by the server at login and travels as a signed session token.
+
+- DB: authorise only through `public.current_user_id()` (reads `x-session-token`,
+  hashes it with `app_secrets.session_secret`, checks `app_sessions`). Never
+  `x-user-id` and never a user id passed as a function argument. Null identity
+  means deny, or return non-personalised data.
+- Edge functions: resolve the caller with `public.resolve_session_user(p_token)`.
+  `x-user-id` / body `userId` is legacy compatibility only — never for money,
+  never for authorisation.
+- Client: `x-user-id` leaves the wrapper in `src/database/supabaseClient.ts` for
+  older builds only. Do not build new logic on it, do not call
+  `setLegacyUserIdHeader(true)` again, do not pass a userId "so the server knows
+  who it is".
+- Strict mode is `app_secrets.session_enforcement = 'strict'`; header-less
+  writes raise `P0401 DEVICE_UPDATE_REQUIRED`. Do not relax it to make a test
+  pass.
+
+# PRICING HARD RULES — the shown price and the charged price are one number
+
+- Price is displayed by `get_pricing_plans_for_user()` and charged by
+  `supabase/functions/create-payment-order/index.ts` (`AUTHORIZED_PLANS`).
+  Changing one without the other overcharges a real customer. Both in one commit.
+- The 1st-order offer exists only on `plan-ind-1`: ₹749 + ₹37 GST = ₹786, and
+  only when `claim_first_session_discount(user_id)` returns true. The server
+  decides the amount; the client never sends a price.
+- The offer is one-time per user (`user_profiles.first_session_discount_used`)
+  and is released only when the payment fails or is cancelled.
+- Never `CREATE OR REPLACE` the same function in two migrations — the later
+  timestamp silently wins and reverts the earlier fix. Merge into one migration.
