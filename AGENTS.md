@@ -1,5 +1,8 @@
 # VIRLA ENGINEERING GUARDRAILS
 
+## MANDATORY SKILL: GRAVITAS (ALWAYS-ON)
+For EVERY engineering, debugging, refactoring, review, migration, or repository-changing task in every chat/session, you MUST read and follow `.agents/skills/gravitas/SKILL.md` (the 6 invariants: ground before mutating, stay in declared scope, completion needs evidence, never exact-retry a failure, satisfy the contract, say what you can't verify).
+
 ## Expo
 Read the exact versioned Expo docs at https://docs.expo.dev/versions/v57.0.0/ before writing any code.
 
