@@ -124,9 +124,30 @@ The already-tested session lifecycle and travel-window behavior are frozen, incl
 
 # AUTHORIZATION GATE
 
-Anti-Gravity must treat all modules above as protected.
+PROTECTED = the frozen modules listed above (Profile, Wallet/Credits,
+Auth/OTP, trainer availability/slots, booking creation, the pre-acceptance
+lifecycle, session/travel timing). Everything else in the repository is normal
+working code. Any coding agent follows these two rules.
 
-If a requested change would touch any protected module, Anti-Gravity MUST STOP and produce a prior-change assessment before editing anything:
+## Default — no gate
+A request from the owner that is outside PROTECTED is already authorised.
+Implement it. Do not ask for permission, do not restate the plan as a question,
+do not wait for a second confirmation. Read the code, make the smallest correct
+change, test it, commit it, push it.
+
+## Gated — only inside PROTECTED
+If the work would touch a protected module:
+- If the owner's current request already names that area ("login", "wallet",
+  "slot", "accept flow", "session timing", ...), that request IS the
+  authorisation. Proceed, but keep the change minimal and stay inside what was
+  asked.
+- Otherwise STOP and reply in four short lines: what is protected, why the
+  change touches it, the smallest alternative, and the risk. Wait for "haan".
+
+The 15-point assessment below is for rewriting a protected module, not for a
+one-line fix or a read-only investigation.
+
+For a protected-module rewrite, produce a prior-change assessment before editing anything:
 1. Exact files to change.
 2. Exact functions/components to change.
 3. Why the change is necessary.
@@ -143,7 +164,7 @@ If a requested change would touch any protected module, Anti-Gravity MUST STOP a
 14. Tests to run.
 15. Rollback plan.
 
-No code change is permitted until the owner explicitly authorizes it.
+No change inside a protected module ships without the owner's request naming it or an explicit "haan".
 
 ### PASSWORD / SECRET HANDLING
 Do NOT store or commit the owner's authorization password in GitHub, source code, AGENTS.md, prompts, logs, or documentation. A plaintext password in repository files is not a secure access-control mechanism.
@@ -154,7 +175,10 @@ If an external coding agent supports an interactive authorization/password gate,
 
 The system is currently considered STABLE through the point where the trainer can receive and accept a client booking request.
 
-Tomorrow's work must resume from this exact checkpoint. Do not reopen or revisit frozen modules unless the owner explicitly authorizes a protected-module change after receiving the full prior-change assessment.
+Tomorrow's work must resume from this exact checkpoint. Do not reopen or revisit frozen modules unless the owner explicitly authorizes a protected-module change after receiving the prior-change assessment.
+
+This checkpoint is a reference point, not a ban. New work outside the PROTECTED
+list starts immediately without any approval step.
 
 The next authorized development area is AFTER trainer acceptance, not before it.
 
