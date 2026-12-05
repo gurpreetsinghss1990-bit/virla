@@ -1,7 +1,7 @@
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, BackHandler, Platform, ScrollView, Text, Pressable, View } from 'react-native';
 import AnimatedReanimated, {
   useSharedValue,
@@ -236,44 +236,46 @@ export default function MembershipScreen() {
   const [activeCategory, setActiveCategory] = useState<'individual' | 'couple'>('individual');
   const [plans, setPlans] = useState<Plan[]>(PLANS);
 
-  useEffect(() => {
-    let mounted = true;
-    const fetchPlans = async () => {
-      try {
-        const { data, error } = await supabase
-          .rpc('get_pricing_plans_for_user', { p_user_id: user?.id || null });
+  useFocusEffect(
+    useCallback(() => {
+      let mounted = true;
+      const fetchPlans = async () => {
+        try {
+          const { data, error } = await supabase
+            .rpc('get_pricing_plans_for_user', { p_user_id: user?.id || null });
 
-        if (!error && data && data.length > 0 && mounted) {
-          const mapped: Plan[] = data.map((row: any) => ({
-            id: row.id,
-            name: row.name,
-            credits: row.credits,
-            price: row.price,
-            originalPrice: row.original_price ?? undefined,
-            savings: row.savings ?? undefined,
-            gstText: row.gst_text,
-            gstVal: row.gst_val,
-            amountVal: row.amount_val,
-            finalPrice: row.final_price,
-            perSessionText: row.per_session_text,
-            idealFor: row.ideal_for,
-            bulletPoints: Array.isArray(row.bullet_points) ? row.bullet_points : [],
-            badge: row.badge ?? undefined,
-            ribbon: row.ribbon ?? undefined,
-            category: row.category,
-            isHighlighted: Boolean(row.is_highlighted),
-          }));
-          setPlans(mapped);
+          if (!error && data && data.length > 0 && mounted) {
+            const mapped: Plan[] = data.map((row: any) => ({
+              id: row.id,
+              name: row.name,
+              credits: row.credits,
+              price: row.price,
+              originalPrice: row.original_price ?? undefined,
+              savings: row.savings ?? undefined,
+              gstText: row.gst_text,
+              gstVal: row.gst_val,
+              amountVal: row.amount_val,
+              finalPrice: row.final_price,
+              perSessionText: row.per_session_text,
+              idealFor: row.ideal_for,
+              bulletPoints: Array.isArray(row.bullet_points) ? row.bullet_points : [],
+              badge: row.badge ?? undefined,
+              ribbon: row.ribbon ?? undefined,
+              category: row.category,
+              isHighlighted: Boolean(row.is_highlighted),
+            }));
+            setPlans(mapped);
+          }
+        } catch (err) {
+          console.warn('[Membership] Failed to fetch pricing_plans from backend:', err);
         }
-      } catch (err) {
-        console.warn('[Membership] Failed to fetch pricing_plans from backend:', err);
-      }
-    };
-    fetchPlans();
-    return () => {
-      mounted = false;
-    };
-  }, [user?.id]);
+      };
+      fetchPlans();
+      return () => {
+        mounted = false;
+      };
+    }, [user?.id])
+  );
 
   const activePlans = useMemo(() => {
     return plans.filter((p) => p.category === activeCategory);
