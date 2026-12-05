@@ -65,3 +65,4 @@ CREATE TRIGGER trg_notify_admin_on_new_enquiry
   AFTER INSERT ON public.enquiries
   FOR EACH ROW
   EXECUTE FUNCTION public.notify_admin_on_new_enquiry();
+
