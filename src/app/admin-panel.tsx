@@ -35,6 +35,9 @@ export interface EnquiryRecord {
   source: string | null;
 }
 
+type AdminTab = 'applications' | 'live' | 'locations' | 'acceptance' | 'disputes' | 'kits' | 'support' | 'enquiries';
+const ADMIN_TABS: AdminTab[] = ['applications', 'live', 'locations', 'acceptance', 'disputes', 'kits', 'support', 'enquiries'];
+
 export default function AdminPanelScreen() {
   const router = useRouter();
   const searchParams = useLocalSearchParams<{ tab?: string }>();
@@ -43,7 +46,7 @@ export default function AdminPanelScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [isAdminAuthorized, setIsAdminAuthorized] = useState<boolean | null>(null);
   
-  const [activeTab, setActiveTab] = useState<'applications' | 'live' | 'locations' | 'acceptance' | 'disputes' | 'kits' | 'support' | 'enquiries'>('applications');
+  const [activeTab, setActiveTab] = useState<AdminTab>('applications');
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>([]);
   const [isLoadingEnquiries, setIsLoadingEnquiries] = useState<boolean>(false);
   const [enquiryStatusFilter, setEnquiryStatusFilter] = useState<'all' | 'pending' | 'contacted' | 'converted' | 'closed'>('all');
@@ -140,8 +143,9 @@ export default function AdminPanelScreen() {
   }, []);
 
   useEffect(() => {
-    if (searchParams?.tab === 'live') {
-      setActiveTab('live');
+    const tab = searchParams?.tab;
+    if (tab && ADMIN_TABS.includes(tab as AdminTab)) {
+      setActiveTab(tab as AdminTab);
     }
   }, [searchParams?.tab]);
 
