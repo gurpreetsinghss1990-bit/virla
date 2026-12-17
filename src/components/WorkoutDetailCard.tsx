@@ -96,7 +96,7 @@ export function WorkoutDetailCard({ workout }: WorkoutDetailCardProps) {
                 </View>
               ))}
             </View>
-          </View>
+          </View> 
         )}
 
         {/* 5. Equipment Required */}

@@ -1,7 +1,17 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { Loading } from '../components/Loading';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, Alert, Animated, Modal, KeyboardAvoidingView, Platform, Share, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, Alert, Modal, KeyboardAvoidingView, Platform, Share, StyleSheet, Dimensions } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  withRepeat,
+  withSequence,
+  interpolate,
+  cancelAnimation,
+} from 'react-native-reanimated';
 import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -20,7 +30,7 @@ import { useUserStore } from '../store/userStore';
 import { EmptyState, ApplePayConfirmation, BookingSuccessAnimation } from '../components';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import MapView, { Marker, PROVIDER_DEFAULT, PROVIDER_GOOGLE } from 'react-native-maps';
-import Svg, { Circle, Line, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Defs, LinearGradient, Stop, Rect, Path } from 'react-native-svg';
 import { AssignmentEngine } from '../services/AssignmentEngine';
 import { Database, getCurrentServerTime, getISTDateInfo } from '../database/Database';
 import { WORKOUT_CATEGORY_MAPPING, getCategoryFromTitle } from '../config/WorkoutMapping';
@@ -28,129 +38,12 @@ import { AvatarImage } from '../components/AvatarImage';
 import { NativeSheet } from '../components/NativeSheet';
 
 import { softShadow } from '../utils/shadows';
-// Error boundary to prevent MapView crash if native Google Maps API Key is uninitialized on older client builds
-class SafeMapWrapper extends React.Component<{ children: React.ReactNode; fallback?: React.ReactNode }, { hasError: boolean }> {
-  constructor(props: any) {
-    super(props);
-    this.state = { hasError: false };
-  }
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  componentDidCatch(error: any) {
-    console.warn('[SafeMapWrapper] Caught MapView render crash gracefully:', error);
-  }
-  render() {
-    if (this.state.hasError) {
-      return this.props.fallback || (
-        <View style={{ flex: 1, backgroundColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <Feather name="map-pin" size={32} color="#E11D48" />
-          <Text style={{ marginTop: 10, color: '#475569', fontSize: 13, fontWeight: '700', textAlign: 'center' }}>
-            Map View Unavailable
-          </Text>
-          <Text style={{ marginTop: 4, color: '#64748B', fontSize: 11, textAlign: 'center' }}>
-            Please use search or GPS button to set your address.
-          </Text>
-        </View>
-      );
-    }
-    return <View style={{ flex: 1 }}>{this.props.children}</View>;
-  }
-}
-
-// 5 Premium experiences specified
-interface Experience {
-  id: string;
-  title: string;
-  description: string;
-  icon: string;
-  gradientColors: string[];
-  emoji: string;
-  duration: number;
-}
-
-const EXPERIENCES: Experience[] = [
-  {
-    id: 'exp-pilates',
-    title: 'Pilates',
-    description: 'Core strength, posture and sculpting',
-    icon: 'activity',
-    gradientColors: ['#F43F5E', '#E11D48'],
-    emoji: '🤸‍♀️',
-    duration: 60,
-  },
-  {
-    id: 'exp-strength',
-    title: 'Strength Training',
-    description: 'Build strength and muscle',
-    icon: 'dumbbell',
-    gradientColors: ['#FF5A5F', '#FF385C'],
-    emoji: '🏋️‍♂️',
-    duration: 60,
-  },
-  {
-    id: 'exp-flow',
-    title: 'Yoga & Mobility',
-    description: 'Improve flexibility and balance',
-    icon: 'compass',
-    gradientColors: ['#10B981', '#047857'],
-    emoji: '🧘‍♀️',
-    duration: 60,
-  },
-  {
-    id: 'exp-rhythm',
-    title: 'Dance Fitness',
-    description: 'Cardio through dance',
-    icon: 'music',
-    gradientColors: ['#EC4899', '#BE185D'],
-    emoji: '💃',
-    duration: 60,
-  },
-  {
-    id: 'exp-reset',
-    title: 'Stretch & Recovery',
-    description: 'Relax and restore your body',
-    icon: 'coffee',
-    gradientColors: ['#64748B', '#475569'],
-    emoji: '🧘‍♂️',
-    duration: 60,
-  },
-  {
-    id: 'exp-combat',
-    title: 'Boxing Fitness',
-    description: 'Boxing drills and conditioning',
-    icon: 'activity',
-    gradientColors: ['#F59E0B', '#D97706'],
-    emoji: '🥊',
-    duration: 60,
-  },
-  {
-    id: 'exp-aerial',
-    title: 'Aerial Yoga',
-    description: 'Yoga using aerial hammocks',
-    icon: 'wind',
-    gradientColors: ['#8B5CF6', '#6D28D9'],
-    emoji: '🧘‍♀️',
-    duration: 60,
-  },
-];
-
-const TRAINER_PREFERENCES = [
-  { id: 'any', label: 'No Preference', icon: 'shuffle', desc: 'Any expert match' },
-  { id: 'female', label: 'Female Trainer', icon: 'smile', desc: 'Match female coach' },
-  { id: 'male', label: 'Male Trainer', icon: 'user', desc: 'Match male coach' },
-  { id: 'favourite', label: 'Favourite Trainer', icon: 'heart', desc: 'Choose saved favorites' }
-];
-
-function getCustomerDisplayTime(timeRangeStr: string): string {
-  const normalized = timeRangeStr.replace(/–/g, '-').replace(/\s+/g, ' ').trim();
-  const parts = normalized.split('-');
-  if (parts.length === 2) {
-    return `${parts[0].trim()} — ${parts[1].trim()}`;
-  }
-  return normalized;
-}
-
+import { BookingExperienceStep, EXPERIENCES, Experience } from '../components/booking/BookingExperienceStep';
+import { BookingTrainerPreferenceStep } from '../components/booking/BookingTrainerPreferenceStep';
+import { BookingLocationStep } from '../components/booking/BookingLocationStep';
+import { BookingDateTimeStep } from '../components/booking/BookingDateTimeStep';
+import { BookingHealthSafetyStep } from '../components/booking/BookingHealthSafetyStep';
+import { BookingReviewStep } from '../components/booking/BookingReviewStep';
 function splitAddress(fullAddress: string) {
   if (!fullAddress) return { main: 'Selected Location', secondary: '' };
   const commaIndex = fullAddress.indexOf(',');
@@ -405,7 +298,7 @@ export default function BookingScreen() {
   const [step, setStep] = useState<number>(initialStep);
 
   // Animated slide-up and fade for the floating Continue button
-  const continueButtonAnim = useRef(new Animated.Value(0)).current;
+  const continueButtonAnim = useSharedValue(0);
 
   const getInitialExperience = () => {
     const searchString = [initialWorkoutId, initialWorkoutType, initialWorkoutName]
@@ -762,8 +655,8 @@ export default function BookingScreen() {
   const reservationTimeRef = useRef<number>(0);
 
   // Layout Animation
-  const [slideAnim] = useState(() => new Animated.Value(0));
-  const [radarAnim] = useState(() => new Animated.Value(0));
+  const slideAnim = useSharedValue(0);
+  const radarAnim = useSharedValue(0);
 
   // Synchronize database content on mount in case of direct deep link / refresh
   useEffect(() => {
@@ -1721,18 +1614,11 @@ export default function BookingScreen() {
   // Pulse animation for radar scanning map
   useEffect(() => {
     if (step !== 3) return;
-    radarAnim.setValue(0);
-    const loop = Animated.loop(
-      Animated.timing(radarAnim, {
-        toValue: 1,
-        duration: 3000,
-        useNativeDriver: true,
-      })
-    );
-    loop.start();
+    radarAnim.value = 0;
+    radarAnim.value = withRepeat(withTiming(1, { duration: 3000 }), -1, false);
     return () => {
-      loop.stop();
-      radarAnim.setValue(0);
+      cancelAnimation(radarAnim);
+      radarAnim.value = 0;
     };
   }, [step, radarAnim]);
 
@@ -1744,23 +1630,11 @@ export default function BookingScreen() {
       autoTransitionTimerRef.current = null;
     }
 
-    Animated.sequence([
-      Animated.timing(slideAnim, {
-        toValue: -10,
-        duration: 120,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 10,
-        duration: 0,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: 0,
-        duration: 180,
-        useNativeDriver: true,
-      })
-    ]).start();
+    slideAnim.value = withSequence(
+      withTiming(-10, { duration: 120 }),
+      withTiming(10, { duration: 0 }),
+      withTiming(0, { duration: 180 })
+    );
     
     if (nextStep === 6) {
       const activeCoach = matchedCoach || coaches[0];
@@ -1811,6 +1685,10 @@ export default function BookingScreen() {
       // If none exist, they are stuck, let them change preference
       Alert.alert('Preference Required', 'Please choose another trainer preference.');
       return;
+    }
+    if (step === 2 && user.id && trainerPref !== 'favourite') {
+      const dbPref = trainerPref === 'any' ? 'no_preference' : trainerPref;
+      Database.updateProfile(user.id, { trainerPreference: dbPref });
     }
     if (step === 3) {
       if (!selectedAddressId) {
@@ -2244,20 +2122,20 @@ export default function BookingScreen() {
 
   useEffect(() => {
     if (isContinueVisible) {
-      Animated.spring(continueButtonAnim, {
-        toValue: 1,
-        friction: 8,
-        tension: 50,
-        useNativeDriver: true,
-      }).start();
+      continueButtonAnim.value = withTiming(1, { duration: 220 });
     } else {
-      Animated.timing(continueButtonAnim, {
-        toValue: 0,
-        duration: 180,
-        useNativeDriver: true,
-      }).start();
+      continueButtonAnim.value = withTiming(0, { duration: 180 });
     }
   }, [isContinueVisible, continueButtonAnim]);
+
+  const continueButtonAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: continueButtonAnim.value,
+    transform: [
+      {
+        translateY: interpolate(continueButtonAnim.value, [0, 1], [50, 0]),
+      },
+    ],
+  }));
 
   const renderBadge = (slotObj: any) => {
     if (slotObj.isBooked) {
@@ -2401,2556 +2279,177 @@ export default function BookingScreen() {
               
               {/* STEP 1: EXPERIENCE SELECTOR */}
               {step === 1 && (
-                <View className="gap-5">
-                  <View>
-                    <Text className="text-[#E11D48] text-xs font-black uppercase tracking-[1.8px] mb-1">
-                      Training Experience
-                    </Text>
-                    <Text className="text-zinc-950 text-2xl font-black tracking-tight leading-tight">
-                      Choose Workout Experience
-                    </Text>
-                    <Text className="text-zinc-500 text-sm font-normal mt-1 leading-relaxed">
-                      Select a specialized discipline for your certified coach to lead at your residence.
-                    </Text>
-                  </View>
-
-                  <View className="gap-3.5">
-                    {EXPERIENCES.map((exp) => {
-                      const isSelected = selectedExperience?.id === exp.id;
-                      return (
-                        <Pressable
-                          key={exp.id}
-                          onPress={() => {
-                            if (isSelected) {
-                              setSelectedExperience(null);
-                            } else {
-                              setSelectedExperience(exp);
-                            }
-                          }}
-                          className="rounded-[24px] border flex-row items-center justify-between"
-                          style={[
-                            expCardStyles.card,
-                            isSelected ? expCardStyles.cardSelected : expCardStyles.cardUnselected,
-                            {
-                              ...softShadow({ color: isSelected ? '#000000' : '#101828', opacity: isSelected ? 0.2 : 0.04, radius: isSelected ? 8 : 2, offsetY: isSelected ? 4 : 1 }),
-                            },
-                          ]}
-                        >
-                          <View className="flex-row items-center gap-3.5 flex-1">
-                            <View
-                              style={{
-                                backgroundColor: exp.gradientColors[0],
-                              }}
-                              className="w-12 h-12 rounded-2xl items-center justify-center"
-                            >
-                              <Text className="text-2xl">{exp.emoji}</Text>
-                            </View>
-                            <View className="flex-1 pr-2">
-                              <View className="flex-row items-center gap-2">
-                                <Text
-                                  className="text-[15px] font-bold tracking-tight"
-                                  style={isSelected ? expCardStyles.titleSelected : expCardStyles.titleUnselected}
-                                >
-                                  {exp.title}
-                                </Text>
-                                <View
-                                  className="px-2 py-0.5 rounded-full border"
-                                  style={isSelected ? expCardStyles.badgeSelected : expCardStyles.badgeUnselected}
-                                >
-                                  <Text
-                                    className="text-[9px] font-bold uppercase tracking-wider"
-                                    style={isSelected ? expCardStyles.badgeTextSelected : expCardStyles.badgeTextUnselected}
-                                  >
-                                    {exp.duration} min
-                                  </Text>
-                                </View>
-                              </View>
-                              <Text
-                                className="text-xs font-normal mt-1 leading-relaxed"
-                                style={isSelected ? expCardStyles.descSelected : expCardStyles.descUnselected}
-                              >
-                                {exp.description}
-                              </Text>
-                            </View>
-                          </View>
-                          {isSelected ? (
-                            <View className="w-6 h-6 rounded-full bg-[#E11D48] items-center justify-center">
-                              <Feather name="check" size={13} color="white" />
-                            </View>
-                          ) : (
-                            <View className="w-6 h-6 rounded-full bg-zinc-50" />
-                          )}
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
+                <BookingExperienceStep
+                  selectedExperience={selectedExperience}
+                  onSelectExperience={setSelectedExperience}
+                />
               )}
 
               {/* STEP 2: TRAINER PREFERENCE */}
               {step === 2 && (
-                <View className="gap-5">
-                  <View>
-                    <Text className="text-[#E11D48] text-xs font-black uppercase tracking-[1.8px] mb-1">
-                      Concierge Match
-                    </Text>
-                    <Text className="text-zinc-950 text-2xl font-black tracking-tight leading-tight">
-                      Trainer Preference
-                    </Text>
-                    <Text className="text-zinc-500 text-sm font-normal mt-1 leading-relaxed">
-                      Choose coach assignment preferences for your scheduled slot.
-                    </Text>
-                  </View>
-
-                  <View className="flex-row flex-wrap justify-between gap-y-3.5">
-                    {TRAINER_PREFERENCES.map((pref) => {
-                      const isSelected = trainerPref === pref.id;
-                      return (
-                        <Pressable
-                          key={pref.id}
-                          onPress={() => {
-                            setTrainerPref(pref.id as any);
-                            if (pref.id !== 'favourite') {
-                              setSelectedTrainerId('');
-                              if (user.id) {
-                                const dbPref = pref.id === 'any' ? 'no_preference' : pref.id;
-                                Database.updateProfile(user.id, { trainerPreference: dbPref });
-                              }
-                              // No auto-advance: user confirms via the Continue button (handleNext -> step 3)
-                            }
-                          }}
-                          className="w-[48%] rounded-[22px] border items-center justify-center gap-2"
-                          style={[
-                            {
-                              paddingVertical: 18,
-                              paddingHorizontal: 12,
-                              minHeight: 116,
-                            },
-                            isSelected ? prefCardStyles.cardSelected : prefCardStyles.cardUnselected,
-                          ]}
-                        >
-                          <Feather name={pref.icon as any} size={20} color={isSelected ? '#F59E0B' : '#71717A'} />
-                          <View className="items-center">
-                            <Text
-                              className="text-xs font-bold tracking-tight text-center"
-                              style={isSelected ? prefCardStyles.labelSelected : prefCardStyles.labelUnselected}
-                            >
-                              {pref.label}
-                            </Text>
-                            <Text
-                              className="text-[10px] text-center font-normal mt-0.5"
-                              style={isSelected ? prefCardStyles.descSelected : prefCardStyles.descUnselected}
-                            >
-                              {pref.desc}
-                            </Text>
-                          </View>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-
-                  {/* Favourites Section */}
-                  {trainerPref === 'favourite' && (
-                    <View className="mt-4 gap-3">
-                      <Text className="text-[#101828] text-xs font-black uppercase tracking-wider pl-1">Select Favorite Coach</Text>
-                      {(() => {
-                        // Find coaches who trained this user in past bookings (strictly real trainers, exclude test mock trainers)
-                        const pastTrainerIds = Array.from(
-                          new Set(
-                            bookings
-                              .filter(b => (!user?.id || b.clientId === user?.id) && (b.trainerId || b.coachId))
-                              .map(b => b.trainerId || b.coachId)
-                              .filter(Boolean)
-                          )
-                        );
-
-                        // Only show real trainers who trained the user before; exclude mock/test trainers (e.g. 'c-', 'test', etc.)
-                        const favoriteCoaches = coaches.filter(c => 
-                          pastTrainerIds.includes(c.id) &&
-                          !c.id.toLowerCase().includes('test') &&
-                          !c.name.toLowerCase().includes('test') &&
-                          !c.id.startsWith('c-')
-                        );
-
-                        if (favoriteCoaches.length === 0) {
-                          return <EmptyState type="no-favourite-trainer" />;
-                        }
-
-                        return (
-                          <ScrollView 
-                            horizontal 
-                            showsHorizontalScrollIndicator={false}
-                            contentContainerStyle={{ gap: 16, paddingHorizontal: 4, paddingVertical: 8 }}
-                          >
-                            {favoriteCoaches.map((coach) => {
-                              const isSelected = selectedTrainerId === coach.id;
-                              // Image source matching trainer's own profile page (handles master trainer profile image correctly)
-
-                              return (
-                                <Pressable
-                                  key={coach.id}
-                                  onPress={() => {
-                                    if (isSelected) {
-                                      setSelectedTrainerId('');
-                                    } else {
-                                      setSelectedTrainerId(coach.id);
-                                    }
-                                  }}
-                                  className="items-center gap-2"
-                                  style={{ minWidth: 80, maxWidth: 96 }}
-                                >
-                                  {/* Circular Profile Picture */}
-                                  <View 
-                                    className={`w-16 h-16 rounded-full items-center justify-center border-2 ${
-                                      isSelected ? 'border-[#E11D48] bg-rose-50' : 'border-zinc-200 bg-zinc-100'
-                                    }`}
-                                    style={{
-                                      ...softShadow({ color: isSelected ? '#E11D48' : '#101828', opacity: isSelected ? 0.25 : 0.04, radius: 4, offsetY: 2 }),
-                                    }}
-                                  >
-                                    <AvatarImage
-                                      uri={coach.photo}
-                                      gender={coach.gender}
-                                      className="w-14 h-14 rounded-full"
-                                      contentFit="cover"
-                                      cachePolicy="memory-disk"
-                                    />
-                                    {isSelected && (
-                                      <View className="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-[#E11D48] items-center justify-center border-2 border-white">
-                                        <Feather name="check" size={10} color="white" />
-                                      </View>
-                                    )}
-                                  </View>
-                                  {/* Trainer Full Name */}
-                                  <Text 
-                                    numberOfLines={2}
-                                    className={`text-[11px] font-black text-center ${
-                                      isSelected ? 'text-[#E11D48]' : 'text-zinc-900'
-                                    }`}
-                                  >
-                                    {coach.name}
-                                  </Text>
-                                </Pressable>
-                              );
-                            })}
-                          </ScrollView>
-                        );
-                      })()}
-                    </View>
-                  )}
-                </View>
+                <BookingTrainerPreferenceStep
+                  trainerPref={trainerPref}
+                  onSelectTrainerPref={setTrainerPref}
+                  selectedTrainerId={selectedTrainerId}
+                  onSelectTrainerId={setSelectedTrainerId}
+                  bookings={bookings}
+                  coaches={coaches}
+                  userId={user?.id}
+                />
               )}
 
               {/* STEP 3: LOCATION & MAP */}
               {step === 3 && (
-                <View className="gap-5">
-                  <View>
-                    <Text className="text-[#E11D48] text-xs font-black uppercase tracking-[1.8px] mb-1">
-                      Training Venue
-                    </Text>
-                    <Text className="text-zinc-950 text-2xl font-black tracking-tight leading-tight">
-                      Select Training Location
-                    </Text>
-                    <Text className="text-zinc-500 text-sm font-normal mt-1 leading-relaxed">
-                      Choose where your VIRLA Wellness Coach should visit.
-                    </Text>
-                  </View>
-
-                  {/* Saved Locations List */}
-                  <View className="gap-2.5">
-                    {addresses.map((addr) => {
-                      const isSelected = selectedAddressId === addr.id;
-                      const isCovered = (addr.lat && addr.lng) ? isAreaCoveredByTrainer(addr.lat, addr.lng) : false;
-
-                      return (
-                        <Pressable
-                          key={addr.id}
-                          onPress={() => {
-                            setSelectedAddressId(addr.id);
-                            // Yahan turant check karo
-                            if (addr.lat && addr.lng) {
-                              setIsLocationOutsideCoverage(!isAreaCoveredByTrainer(addr.lat, addr.lng));
-                            } else {
-                              setIsLocationOutsideCoverage(true);
-                            }
-                          }}
-                          className={`p-4 rounded-[22px] flex-row items-center justify-between ${
-                            isSelected 
-                              ? 'bg-rose-50/40' 
-                              : 'bg-white'
-                          }`}
-                          style={{
-                            ...softShadow({ color: '#101828', opacity: isSelected ? 0.05 : 0.03, radius: 8, offsetY: 2 }),
-                          }}
-                        >
-                          <View className="flex-row items-center gap-3.5 flex-1">
-                            <Text className="text-xl">
-                              {addr.label === 'Home' ? '🏠' : addr.label === 'Office' ? '🏢' : addr.label === 'Gym' ? '🏋️' : '📍'}
-                            </Text>
-
-                            <View className="flex-1 gap-0.5">
-                              <View className="flex-row items-center gap-2">
-                                <Text className="text-[#101828] text-sm font-black">{addr.label}</Text>
-                                {addr.isDefault && (
-                                  <Text className="text-zinc-400 text-[9px] font-bold uppercase tracking-wider">
-                                    • Default
-                                  </Text>
-                                )}
-                              </View>
-                              <Text className="text-zinc-500 text-xs font-medium leading-relaxed" numberOfLines={2}>
-                                {addr.addressLine}
-                              </Text>
-                              <View className="flex-row items-center gap-2 mt-0.5">
-                                {isCovered ? (
-                                  <Text className="text-emerald-600 text-[10px] font-bold">✓ Covered</Text>
-                                ) : (
-                                  <Text className="text-rose-500 text-[10px] font-bold">✕ Not Available</Text>
-                                )}
-                              </View>
-                            </View>
-                          </View>
-
-                          <View className="ml-2">
-                            {isSelected ? (
-                              <View className="w-5 h-5 rounded-full bg-[#E11D48] items-center justify-center">
-                                <Feather name="check" size={12} color="white" />
-                              </View>
-                            ) : (
-                              <View className="w-5 h-5 rounded-full bg-zinc-100" />
-                            )}
-                          </View>
-                        </Pressable>
-                      );
-                    })}
-
-                    {addresses.length === 0 && (
-                      <View className="p-8 rounded-[24px] bg-white items-center justify-center gap-2">
-                        <Text className="text-3xl">📍</Text>
-                        <Text className="text-[#101828] text-sm font-bold">No Saved Addresses</Text>
-                        <Text className="text-zinc-500 text-xs text-center">Add a training location to begin booking.</Text>
-                      </View>
-                    )}
-
-                    {/* Divider OR above Add New Location */}
-                    {addresses.length > 0 && (
-                      <View className="flex-row items-center my-1 px-2">
-                        <View className="flex-1 h-[1px] bg-zinc-200/60" />
-                        <Text className="text-zinc-400 text-[9px] font-bold uppercase tracking-widest px-3">
-                          OR
-                        </Text>
-                        <View className="flex-1 h-[1px] bg-zinc-200/60" />
-                      </View>
-                    )}
-
-                    {/* Add New Location Row: Clean borderless card */}
-                    <View
-                      className="p-4 rounded-[22px] bg-white flex-row items-center justify-between"
-                      style={{
-                        ...softShadow({ color: '#101828', opacity: 0.03, radius: 8, offsetY: 2 }),
-                      }}
-                    >
-                      <View className="flex-1 pr-3">
-                        <Text className="text-zinc-900 text-xs font-black uppercase tracking-wider">
-                          Add New Location
-                        </Text>
-                        <Text className="text-zinc-500 text-[10.5px] font-medium mt-0.5 leading-tight">
-                          Virla uses location to pinpoint your doorstep workout address
-                        </Text>
-                      </View>
-
-                      {/* Touch strictly on Enable button */}
-                      <Pressable
-                        onPress={() => openAddressModal()}
-                        className="bg-zinc-900 px-4 py-2 rounded-full"
-                      >
-                        <Text className="text-white text-[10.5px] font-bold uppercase tracking-wider">
-                          Enable
-                        </Text>
-                      </Pressable>
-                    </View>
-                  </View>
-
-                  {/* Clean Service Availability text: No background boxes, no borders, clean inline text */}
-                  {selectedAddressId ? (
-                    !isLocationOutsideCoverage ? (
-                      <View className="px-2 py-2 flex-row items-center gap-2">
-                        <Feather name="check-circle" size={15} color="#059669" />
-                        <Text className="text-emerald-700 text-xs font-semibold flex-1">
-                          Virla is available in your area. Proceed to select Date &amp; Time.
-                        </Text>
-                      </View>
-                    ) : (
-                      <View className="px-2 py-2 gap-1">
-                        <View className="flex-row items-center gap-2">
-                          <Feather name="alert-triangle" size={15} color="#DC2626" />
-                          <Text className="text-red-700 text-xs font-semibold flex-1">
-                            Sorry, Virla is not yet available in your area. We are expanding soon!
-                          </Text>
-                        </View>
-                        <Text className="text-zinc-500 text-xs leading-relaxed pl-6">
-                          We will notify you once we are available in your area.
-                        </Text>
-                      </View>
-                    )
-                  ) : null}
-
-                  <Modal
-                    visible={isAddAddressModalVisible}
-                    animationType="slide"
-                    onRequestClose={() => setIsAddAddressModalVisible(false)}
-                  >
-                    <View style={{ flex: 1, backgroundColor: addAddressStep === 2 ? '#FFFFFF' : '#F7F8FC' }}>
-                      <StatusBar style="dark" />
-                      {/* Conditional Header for Stage 2 only */}
-                      {addAddressStep === 2 && (
-                        <View 
-                          style={{ paddingTop: insets.top }} 
-                          className="bg-white border-b border-zinc-100 shadow-xs"
-                        >
-                          <View className="h-14 flex-row items-center px-5 justify-between">
-                            <Pressable 
-                              onPress={() => setAddAddressStep(1)} 
-                              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                              className="w-9 h-9 items-center justify-center rounded-full"
-                            >
-                              <Ionicons name="arrow-back" size={20} color="#09090B" />
-                            </Pressable>
-                            <View className="items-center flex-1 mx-2">
-                              <View className="flex-row items-center gap-1.5">
-                                <View className="w-1.5 h-1.5 rounded-full bg-[#E11D48]" />
-                                <Text 
-                                  style={{ letterSpacing: 2.2 }}
-                                  className="text-zinc-500 text-[9.5px] font-bold uppercase"
-                                >
-                                  TRAINING LOCATION
-                                </Text>
-                              </View>
-                              <Text 
-                                numberOfLines={1}
-                                className="text-zinc-950 text-base font-extrabold tracking-tight mt-0.5"
-                              >
-                                Address Details
-                              </Text>
-                            </View>
-                            <View className="w-9" />
-                          </View>
-                        </View>
-                      )}
-
-                      <View style={{ flex: 1, backgroundColor: addAddressStep === 2 ? '#FFFFFF' : '#F7F8FC' }}>
-                        {/* STAGE 1: MAP + SEARCH */}
-                        {addAddressStep === 1 && (
-                          <View style={{ flex: 1, position: 'relative' }}>
-                            <SafeMapWrapper>
-                              <MapView
-                                ref={mapRef}
-                                provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
-                                style={{ flex: 1, width: '100%', height: '100%' }}
-                                initialRegion={{
-                                  latitude: activeCoords.lat,
-                                  longitude: activeCoords.lng,
-                                  latitudeDelta: 0.005,
-                                  longitudeDelta: 0.005,
-                                }}
-                                onRegionChange={() => {
-                                  // Jab user map drag/pan kar raha ho, tab reverse geocode request cancel karo
-                                  // taaki map provider API par bilkul koi continuous pressure/load na pade
-                                  if (reverseGeocodeTimerRef.current) {
-                                    clearTimeout(reverseGeocodeTimerRef.current);
-                                    reverseGeocodeTimerRef.current = null;
-                                  }
-                                }}
-                                onRegionChangeComplete={(region) => {
-                                  // 1. Instantly check coverage locally using Haversine with zero network request
-                                  setIsLocationOutsideCoverage(!isAreaCoveredByTrainer(region.latitude, region.longitude));
-
-                                  // 2. Sirf jab user drag rok de (map stop ho jaye) tabhi reverse geocode call karo
-                                  const latDiff = Math.abs(region.latitude - activeCoords.lat);
-                                  const lngDiff = Math.abs(region.longitude - activeCoords.lng);
-                                  if (latDiff > 0.00005 || lngDiff > 0.00005) {
-                                    if (reverseGeocodeTimerRef.current) {
-                                      clearTimeout(reverseGeocodeTimerRef.current);
-                                    }
-                                    setIsReverseGeocoding(true);
-                                    const requestId = ++geocodeRequestCounterRef.current;
-                                    
-                                    // Settle debounce: Map completely stop hone ke baad hi API hit hogi
-                                    reverseGeocodeTimerRef.current = setTimeout(async () => {
-                                      try {
-                                        const res = await reverseGeocodeCoords(region.latitude, region.longitude);
-                                        if (requestId !== geocodeRequestCounterRef.current) {
-                                          return;
-                                        }
-                                        
-                                        setActiveCoords({ lat: region.latitude, lng: region.longitude });
-                                        setSearchQuery(res.address);
-                                        setPlaceId(res.placeId || '');
-                                        setHasConfirmedSearchSelection(false);
-                                        setIsPinSelectionAuthoritative(true);
-                                        
-                                        const resolved = await resolveExactLocation(region.latitude, region.longitude, res.address, res.results);
-                                        setResolvedPlaceName(resolved.buildingName);
-                                        
-                                        setIsLocationOutsideCoverage(!isAreaCoveredByTrainer(region.latitude, region.longitude));
-                                      } catch (e) {
-                                        console.warn('Map settle geocode failure:', e);
-                                      } finally {
-                                        if (requestId === geocodeRequestCounterRef.current) {
-                                          setIsReverseGeocoding(false);
-                                        }
-                                      }
-                                    }, 900);
-                                  }
-                                }}
-                              />
-                            </SafeMapWrapper>
-
-                            {/* Subtle 3D sphere marker with sleek needle */}
-                            <View 
-                              pointerEvents="none" 
-                              style={{
-                                position: 'absolute',
-                                top: '50%',
-                                left: '50%',
-                                marginLeft: -11,
-                                marginTop: -40,
-                                width: 22,
-                                height: 40,
-                                alignItems: 'center',
-                                justifyContent: 'flex-start',
-                                zIndex: 10,
-                              }}
-                            >
-                              {/* 3D Sphere Circle: Compact with white highlight texture */}
-                              <View 
-                                style={{
-                                  width: 18,
-                                  height: 18,
-                                  borderRadius: 9,
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  backgroundColor: isLocationOutsideCoverage ? '#DC2626' : '#059669',
-                                  // 3D bottom shading
-                                  borderBottomWidth: 2,
-                                  borderBottomColor: isLocationOutsideCoverage ? '#7F1D1D' : '#064E3B',
-                                  ...softShadow({ color: isLocationOutsideCoverage ? '#DC2626' : '#059669', opacity: 0.35, radius: 3, offsetY: 2 }),
-                                }}
-                              >
-                                {/* Curved white specular highlight texture on top */}
-                                <View 
-                                  style={{
-                                    position: 'absolute',
-                                    top: 1.5,
-                                    left: 2.5,
-                                    width: 7,
-                                    height: 3.5,
-                                    borderRadius: 3,
-                                    backgroundColor: 'rgba(255, 255, 255, 0.75)',
-                                    transform: [{ rotate: '-25deg' }],
-                                  }} 
-                                />
-
-                                {/* Subtle secondary white rim glow texture */}
-                                <View 
-                                  style={{
-                                    position: 'absolute',
-                                    top: 1,
-                                    right: 2.5,
-                                    width: 2,
-                                    height: 2,
-                                    borderRadius: 1,
-                                    backgroundColor: 'rgba(255, 255, 255, 0.45)',
-                                  }} 
-                                />
-                              </View>
-
-                              {/* Refined Slim White Needle Stem */}
-                              <View 
-                                style={{
-                                  width: 3,
-                                  height: 14,
-                                  backgroundColor: '#FFFFFF',
-                                  borderRadius: 1.5,
-                                  marginTop: -0.5,
-                                  ...softShadow({ color: '#000000', opacity: 0.25, radius: 2, offsetY: 1.5 }),
-                                }} 
-                              />
-
-                              {/* Sleek Sharp White Needle Tip */}
-                              <View 
-                                style={{
-                                  width: 0,
-                                  height: 0,
-                                  borderLeftWidth: 2.5,
-                                  borderRightWidth: 2.5,
-                                  borderTopWidth: 6,
-                                  borderLeftColor: 'transparent',
-                                  borderRightColor: 'transparent',
-                                  borderTopColor: '#FFFFFF',
-                                  marginTop: -0.5,
-                                }} 
-                              />
-
-                              {/* Ground shadow dot */}
-                              <View 
-                                style={{
-                                  width: 5,
-                                  height: 2,
-                                  borderRadius: 2,
-                                  backgroundColor: 'rgba(0, 0, 0, 0.3)',
-                                  marginTop: 1,
-                                }} 
-                              />
-                            </View>
-
-                            {/* Floating Lightweight Header: Glass translucent & soft shadow */}
-                            <View 
-                              style={{
-                                position: 'absolute',
-                                top: Math.max(insets.top, 16) + 8,
-                                left: 16,
-                                right: 16,
-                                backgroundColor: 'rgba(255, 255, 255, 0.94)',
-                                borderRadius: 24,
-                                padding: 14,
-                                zIndex: 50,
-                                ...softShadow({ color: '#000000', opacity: 0.05, radius: 10, offsetY: 2 }),
-                              }}
-                            >
-                              {/* Back button and clean title */}
-                              <View className="flex-row items-center justify-between mb-2.5">
-                                <Pressable 
-                                  onPress={() => setIsAddAddressModalVisible(false)} 
-                                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                                  className="w-8 h-8 items-center justify-center rounded-full"
-                                >
-                                  <Ionicons name="arrow-back" size={19} color="#18181B" />
-                                </Pressable>
-                                <View className="items-center flex-1 mx-2">
-                                  <Text className="text-zinc-900 text-xs font-bold tracking-tight">
-                                    Set Training Location
-                                  </Text>
-                                </View>
-                                <View className="w-8" />
-                              </View>
-
-                              {/* Search Input field: Lightweight without heavy border */}
-                              <View className="flex-row items-center bg-zinc-100/70 px-3 h-10 rounded-xl">
-                                <Feather name="search" size={14} color="#71717A" />
-                                <TextInput
-                                  maxLength={250}
-                                  placeholder="Search location, street, area..."
-                                  placeholderTextColor="#A1A1AA"
-                                  value={searchQuery}
-                                  onChangeText={(t) => handleSearchTextChange(t)}
-                                  className="flex-1 text-xs font-medium text-zinc-900 ml-2 py-0"
-                                />
-                                {searchQuery.trim().length > 0 && (
-                                  <Pressable 
-                                    onPress={() => handleSearchTextChange('')}
-                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                                  >
-                                    <Feather name="x" size={14} color="#A1A1AA" />
-                                  </Pressable>
-                                )}
-                              </View>
-
-                              {/* Dropdown list of suggestions */}
-                              {showSearchDropdown && googleSuggestions.length > 0 && (
-                                <ScrollView 
-                                  style={{ maxHeight: 200 }} 
-                                  keyboardShouldPersistTaps="handled" 
-                                  showsVerticalScrollIndicator={false} 
-                                  className="mt-2 border-t border-zinc-100"
-                                >
-                                  {googleSuggestions.map((item, idx) => (
-                                    <Pressable
-                                      key={idx}
-                                      onPress={() => handleSelectGoogleSuggestion(item)}
-                                      className="py-3 border-b border-zinc-100 flex-row justify-between items-center bg-white"
-                                    >
-                                      <View className="flex-1 pr-2 gap-0.5">
-                                        <Text className="text-zinc-900 text-xs font-bold">
-                                          {item.mainText || item.description}
-                                        </Text>
-                                        {!!item.secondaryText && (
-                                          <Text className="text-zinc-500 text-[10px] font-semibold">
-                                            {item.secondaryText}
-                                          </Text>
-                                        )}
-                                      </View>
-                                      <Feather name="arrow-up-left" size={12} color="#9CA3AF" />
-                                    </Pressable>
-                                  ))}
-                                </ScrollView>
-                              )}
-                            </View>
-
-                            {/* Floating Current Location Button */}
-                            <Pressable
-                              onPress={handleUseCurrentGps}
-                              style={{
-                                position: 'absolute',
-                                bottom: Math.max(insets.bottom, 16) + 210,
-                                right: 16,
-                                width: 44,
-                                height: 44,
-                                borderRadius: 22,
-                                backgroundColor: 'white',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderWidth: 1,
-                                borderColor: 'transparent',
-                                ...softShadow({ color: '#101828', opacity: 0.1, radius: 8, offsetY: 4 }),
-                                zIndex: 30,
-                              }}
-                            >
-                              <Feather name="navigation" size={18} color="#4F46E5" />
-                            </Pressable>
-
-                            {/* Bottom Sheet Address Panel: Soft translucent & lightweight */}
-                            <View 
-                              style={{
-                                position: 'absolute',
-                                bottom: Math.max(insets.bottom + 8, Platform.OS === 'android' ? 20 : 16),
-                                left: 16,
-                                right: 16,
-                                backgroundColor: 'rgba(255, 255, 255, 0.94)',
-                                borderRadius: 26,
-                                paddingHorizontal: 18,
-                                paddingVertical: 15,
-                                ...softShadow({ color: '#000000', opacity: 0.06, radius: 12, offsetY: 4 }),
-                                zIndex: 30,
-                              }}
-                            >
-                              {/* Clean Address Row: Full address display with minimal black pin */}
-                              <View className="flex-row items-start gap-2.5 mb-3">
-                                <Feather name="map-pin" size={16} color="#18181B" style={{ marginTop: 2 }} />
-                                <View className="flex-1">
-                                  <Text className="text-zinc-950 text-sm font-black uppercase tracking-tight">
-                                    {isReverseGeocoding
-                                      ? 'Locating target entrance...'
-                                      : ((!hasConfirmedSearchSelection && !isPinSelectionAuthoritative) ? 'Selected location' : resolvedPlaceName)}
-                                  </Text>
-                                  <Text className="text-zinc-600 text-xs font-medium leading-relaxed mt-1">
-                                    {isReverseGeocoding
-                                      ? 'Fetching address details...'
-                                      : ((!hasConfirmedSearchSelection && !isPinSelectionAuthoritative) ? 'Select location or move pin on map' : searchQuery || 'Select location on map')}
-                                  </Text>
-                                </View>
-                              </View>
-
-                              {/* Pure Red Text Notice: Zero background box or borders */}
-                              {isLocationOutsideCoverage && (
-                                <View className="mb-3 flex-row items-center justify-center gap-1.5">
-                                  <Feather name="alert-circle" size={13} color="#E11D48" />
-                                  <Text className="text-[#E11D48] text-xs font-black uppercase tracking-wide">
-                                    Not yet available in this area
-                                  </Text>
-                                </View>
-                              )}
-
-                              {/* Slim, elegant confirm button */}
-                              <Pressable
-                                disabled={isReverseGeocoding || isLocationOutsideCoverage || (!hasConfirmedSearchSelection && !isPinSelectionAuthoritative)}
-                                onPress={() => {
-                                  if (isLocationOutsideCoverage) {
-                                    Alert.alert('Outside Service Area', 'Sorry, Virla is not yet available in this area.');
-                                    return;
-                                  }
-                                  setIsMapConfirmed(true);
-                                  if (resolvedPlaceName && 
-                                      resolvedPlaceName !== 'Selected Location' && 
-                                      !/^\d/.test(resolvedPlaceName) && 
-                                      !resolvedPlaceName.includes('°')) {
-                                    setNewBuildingName(resolvedPlaceName);
-                                  } else {
-                                    setNewBuildingName('');
-                                  }
-                                  setAddAddressStep(2);
-                                }}
-                                style={{
-                                  height: 44,
-                                  borderRadius: 22,
-                                }}
-                                className={`w-full items-center justify-center flex-row gap-2 ${
-                                  (isReverseGeocoding || isLocationOutsideCoverage || (!hasConfirmedSearchSelection && !isPinSelectionAuthoritative)) 
-                                    ? 'bg-zinc-200' 
-                                    : 'bg-zinc-950'
-                                }`}
-                              >
-                                {isReverseGeocoding ? (
-                                  <Loading size="small" color="#6B7280" />
-                                ) : (
-                                  <Text className={`text-xs font-black uppercase tracking-wider ${
-                                    isLocationOutsideCoverage ? 'text-zinc-400' : 'text-white'
-                                  }`}>
-                                    Confirm Location
-                                  </Text>
-                                )}
-                              </Pressable>
-                            </View>
-                          </View>
-                        )}
-
-                        {/* STAGE 2: ADDRESS DETAILS FORM */}
-                        {addAddressStep === 2 && (
-                          <KeyboardAvoidingView
-                            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                            style={{ flex: 1, backgroundColor: '#FFFFFF' }}
-                          >
-                            <ScrollView 
-                              showsVerticalScrollIndicator={false}
-                              contentContainerStyle={{ 
-                                paddingHorizontal: 20,
-                                paddingTop: 20,
-                                paddingBottom: Math.max(insets.bottom + 32, 60),
-                              }}
-                              className="flex-1 bg-white"
-                            >
-                              <View className="gap-6">
-                                {/* Confirmed Location Preview */}
-                                <View className="gap-2">
-                                  <View className="flex-row items-center justify-between">
-                                    <Text className="text-zinc-500 text-[10px] font-bold uppercase tracking-[1.5px] pl-0.5">
-                                      Confirmed Location
-                                    </Text>
-                                    <Pressable 
-                                      onPress={() => setAddAddressStep(1)} 
-                                      className="flex-row items-center gap-1"
-                                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                                    >
-                                      <Feather name="edit-2" size={11} color="#E11D48" />
-                                      <Text className="text-[#E11D48] text-[10px] font-bold uppercase tracking-wider">Change</Text>
-                                    </Pressable>
-                                  </View>
-                                  <View className="bg-zinc-50 p-3.5 rounded-2xl flex-row items-start gap-3">
-                                    <View className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-100 items-center justify-center mt-0.5">
-                                      <Feather name="map-pin" size={14} color="#E11D48" />
-                                    </View>
-                                    <View className="flex-1">
-                                      <Text className="text-zinc-900 text-xs font-black mb-0.5 uppercase tracking-tight">
-                                        {resolvedPlaceName}
-                                      </Text>
-                                      <Text className="text-zinc-500 text-[10px] font-semibold leading-relaxed">
-                                        {searchQuery}
-                                      </Text>
-                                    </View>
-                                  </View>
-                                </View>
-
-                                {/* House & Street Details Fields */}
-                                <View className="gap-4">
-                                  <Text className="text-zinc-500 text-[10px] font-bold uppercase tracking-[1.5px] pl-0.5">
-                                    House & Street Details
-                                  </Text>
-                                  <View className="gap-3.5">
-                                    {/* Flat / House No. (Mandatory) */}
-                                    <View className="gap-1.5">
-                                      <View className="flex-row items-center justify-between">
-                                        <View className="flex-row items-center gap-1">
-                                          <Text className="text-zinc-700 text-[10px] font-bold uppercase tracking-wider pl-0.5">Flat / House No.</Text>
-                                          <Text className="text-red-500 font-black text-xs">*</Text>
-                                        </View>
-                                        <Text className="text-red-500 text-[9px] font-black uppercase tracking-wider">Required</Text>
-                                      </View>
-                                      <TextInput
-                                        value={newHouseNo}
-                                        onChangeText={(text) => {
-                                          setNewHouseNo(text);
-                                          if (!addressFieldTouched.houseNo) {
-                                            setAddressFieldTouched(prev => ({ ...prev, houseNo: true }));
-                                          }
-                                        }}
-                                        onBlur={() => setAddressFieldTouched(prev => ({ ...prev, houseNo: true }))}
-                                        placeholder="Enter flat or house number (e.g. 401, A-12)"
-                                        placeholderTextColor="#9CA3AF"
-                                        maxLength={30}
-                                        className={`h-12 border px-4 rounded-xl text-xs font-semibold text-zinc-900 ${
-                                          showAddressHouseError
-                                            ? 'border-red-500 bg-red-50/20'
-                                            : 'border-zinc-200/90 bg-zinc-50'
-                                        }`}
-                                      />
-                                      {showAddressHouseError && (
-                                        <View className="flex-row items-center gap-1 pl-0.5 mt-0.5">
-                                          <Feather name="alert-circle" size={11} color="#EF4444" />
-                                          <Text className="text-red-500 text-[10px] font-bold">{addressHouseError}</Text>
-                                        </View>
-                                      )}
-                                    </View>
-
-                                    {/* Building / Society Name (Mandatory) */}
-                                    <View className="gap-1.5">
-                                      <View className="flex-row items-center justify-between">
-                                        <View className="flex-row items-center gap-1">
-                                          <Text className="text-zinc-700 text-[10px] font-bold uppercase tracking-wider pl-0.5">Building / Society Name</Text>
-                                          <Text className="text-red-500 font-black text-xs">*</Text>
-                                        </View>
-                                        <Text className="text-red-500 text-[9px] font-black uppercase tracking-wider">Required</Text>
-                                      </View>
-                                      <TextInput
-                                        value={newBuildingName}
-                                        onChangeText={(text) => {
-                                          setNewBuildingName(text);
-                                          if (!addressFieldTouched.buildingName) {
-                                            setAddressFieldTouched(prev => ({ ...prev, buildingName: true }));
-                                          }
-                                        }}
-                                        onBlur={() => setAddressFieldTouched(prev => ({ ...prev, buildingName: true }))}
-                                        placeholder="Enter building or society name (e.g. Oberoi Woods)"
-                                        placeholderTextColor="#9CA3AF"
-                                        maxLength={80}
-                                        className={`h-12 border px-4 rounded-xl text-xs font-semibold text-zinc-900 ${
-                                          showAddressBuildingError
-                                            ? 'border-red-500 bg-red-50/20'
-                                            : 'border-zinc-200/90 bg-zinc-50'
-                                        }`}
-                                      />
-                                      {showAddressBuildingError && (
-                                        <View className="flex-row items-center gap-1 pl-0.5 mt-0.5">
-                                          <Feather name="alert-circle" size={11} color="#EF4444" />
-                                          <Text className="text-red-500 text-[10px] font-bold">{addressBuildingError}</Text>
-                                        </View>
-                                      )}
-                                    </View>
-
-                                    {/* Floor & Tower (Optional) */}
-                                    <View className="flex-row gap-3">
-                                      <View className="flex-1 gap-1.5">
-                                        <View className="flex-row items-center justify-between">
-                                          <Text className="text-zinc-700 text-[10px] font-bold uppercase tracking-wider pl-0.5">Floor</Text>
-                                          <Text className="text-zinc-400 text-[9px] font-medium">Optional</Text>
-                                        </View>
-                                        <TextInput
-                                          value={newFloor}
-                                          onChangeText={setNewFloor}
-                                          placeholder="e.g. 5th Floor"
-                                          placeholderTextColor="#9CA3AF"
-                                          maxLength={20}
-                                          className="h-12 border border-zinc-200/90 px-4 rounded-xl text-xs font-semibold bg-zinc-50 text-zinc-900"
-                                        />
-                                      </View>
-                                      <View className="flex-1 gap-1.5">
-                                        <View className="flex-row items-center justify-between">
-                                          <Text className="text-zinc-700 text-[10px] font-bold uppercase tracking-wider pl-0.5">Tower / Wing</Text>
-                                          <Text className="text-zinc-400 text-[9px] font-medium">Optional</Text>
-                                        </View>
-                                        <TextInput
-                                          value={newTower}
-                                          onChangeText={setNewTower}
-                                          placeholder="e.g. Wing B"
-                                          placeholderTextColor="#9CA3AF"
-                                          maxLength={20}
-                                          className="h-12 border border-zinc-200/90 px-4 rounded-xl text-xs font-semibold bg-zinc-50 text-zinc-900"
-                                        />
-                                      </View>
-                                    </View>
-
-                                    {/* Landmark (Optional) */}
-                                    <View className="gap-1.5">
-                                      <View className="flex-row items-center justify-between">
-                                        <Text className="text-zinc-700 text-[10px] font-bold uppercase tracking-wider pl-0.5">Landmark</Text>
-                                        <Text className="text-zinc-400 text-[9px] font-medium">Optional</Text>
-                                      </View>
-                                      <TextInput
-                                        value={newLandmark}
-                                        onChangeText={setNewLandmark}
-                                        placeholder="e.g. Opposite Citi Mall / Near Gate 2"
-                                        placeholderTextColor="#9CA3AF"
-                                        maxLength={80}
-                                        className="h-12 border border-zinc-200/90 px-4 rounded-xl text-xs font-semibold bg-zinc-50 text-zinc-900"
-                                      />
-                                    </View>
-
-                                    {/* Arrival Instructions (Optional) */}
-                                    <View className="gap-1.5">
-                                      <View className="flex-row items-center justify-between">
-                                        <Text className="text-zinc-700 text-[10px] font-bold uppercase tracking-wider pl-0.5">Arrival instructions</Text>
-                                        <Text className="text-zinc-400 text-[9px] font-medium">Optional</Text>
-                                      </View>
-                                      <TextInput
-                                        value={newArrivalInstructions}
-                                        onChangeText={setNewArrivalInstructions}
-                                        placeholder="e.g. Call me when you reach the security gate"
-                                        placeholderTextColor="#9CA3AF"
-                                        maxLength={200}
-                                        className="h-12 border border-zinc-200/90 px-4 rounded-xl text-xs font-semibold bg-zinc-50 text-zinc-900"
-                                      />
-                                    </View>
-                                  </View>
-                                </View>
-
-                                {/* Save As selector */}
-                                <View className="gap-2.5">
-                                  <Text className="text-zinc-500 text-[10px] font-bold uppercase tracking-[1.5px] pl-0.5">
-                                    Save Address As
-                                  </Text>
-                                  <View className="flex-row gap-2">
-                                    {[
-                                      { id: 'Home', emoji: '🏠' },
-                                      { id: 'Office', emoji: '🏢' },
-                                      { id: 'Gym', emoji: '🏋️' },
-                                      { id: 'Custom', emoji: '📍' }
-                                    ].map((item) => {
-                                      const isSel = newAddressLabelType === item.id;
-                                      return (
-                                        <Pressable
-                                          key={item.id}
-                                          onPress={() => setNewAddressLabelType(item.id as any)}
-                                          className={`flex-1 py-3.5 rounded-xl border items-center justify-center flex-row gap-1.5 ${
-                                            isSel ? 'bg-zinc-950 border-zinc-950' : 'bg-zinc-50 border-zinc-200/90'
-                                          }`}
-                                        >
-                                          <Text className="text-xs">{item.emoji}</Text>
-                                          <Text className={`text-[10px] font-black uppercase ${isSel ? 'text-white' : 'text-zinc-800'}`}>{item.id}</Text>
-                                        </Pressable>
-                                      );
-                                    })}
-                                  </View>
-
-                                  {newAddressLabelType === 'Custom' && (
-                                    <View className="gap-1.5 mt-1">
-                                      <View className="flex-row items-center justify-between">
-                                        <View className="flex-row items-center gap-1">
-                                          <Text className="text-zinc-700 text-[10px] font-bold uppercase tracking-wider pl-0.5">Custom Label</Text>
-                                          <Text className="text-red-500 font-black text-xs">*</Text>
-                                        </View>
-                                        <Text className="text-red-500 text-[9px] font-black uppercase tracking-wider">Required</Text>
-                                      </View>
-                                      <TextInput
-                                        value={newCustomLabel}
-                                        onChangeText={(text) => {
-                                          setNewCustomLabel(text);
-                                          if (!addressFieldTouched.customLabel) {
-                                            setAddressFieldTouched(prev => ({ ...prev, customLabel: true }));
-                                          }
-                                        }}
-                                        onBlur={() => setAddressFieldTouched(prev => ({ ...prev, customLabel: true }))}
-                                        placeholder="Custom label (e.g. Parents, Guest, Studio)"
-                                        placeholderTextColor="#9CA3AF"
-                                        maxLength={20}
-                                        className={`h-12 border px-4 rounded-xl text-xs font-semibold text-zinc-900 ${
-                                          showAddressCustomLabelError
-                                            ? 'border-red-500 bg-red-50/20'
-                                            : 'border-zinc-200/90 bg-zinc-50'
-                                        }`}
-                                      />
-                                      {showAddressCustomLabelError && (
-                                        <View className="flex-row items-center gap-1 pl-0.5 mt-0.5">
-                                          <Feather name="alert-circle" size={11} color="#EF4444" />
-                                          <Text className="text-red-500 text-[10px] font-bold">{addressCustomLabelError}</Text>
-                                        </View>
-                                      )}
-                                    </View>
-                                  )}
-                                </View>
-
-                                {/* Receiver details */}
-                                <View className="gap-2">
-                                  <Text className="text-zinc-500 text-[10px] font-bold uppercase tracking-[1.5px] pl-0.5">
-                                    Receiver details
-                                  </Text>
-                                  <View className="bg-zinc-50 p-4 rounded-2xl gap-2.5">
-                                    <View className="flex-row justify-between items-center">
-                                      <Text className="text-zinc-500 text-[10px] font-bold uppercase">Name</Text>
-                                      <Text className="text-zinc-900 text-xs font-black">{user.name}</Text>
-                                    </View>
-                                    <View className="flex-row justify-between items-center border-t border-zinc-200/60 pt-2.5 mt-1">
-                                      <Text className="text-zinc-500 text-[10px] font-bold uppercase">Phone</Text>
-                                      <Text className="text-zinc-900 text-xs font-black">
-                                        {Database.schema.users.find(u => u.id === user?.id)?.phone || 'No phone number'}
-                                      </Text>
-                                    </View>
-                                  </View>
-                                  <Text className="text-zinc-400 text-[9px] font-medium pl-0.5">
-                                    To edit receiver details, update profile settings.
-                                  </Text>
-                                </View>
-
-                                {isActiveCoordsServed !== null && (
-                                  <View className={`flex-row items-center gap-2 px-3 py-2.5 rounded-2xl border ${
-                                    isActiveCoordsServed ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'
-                                  }`}>
-                                    <Ionicons
-                                      name={isActiveCoordsServed ? 'shield-checkmark' : 'close-circle'}
-                                      size={14}
-                                      color={isActiveCoordsServed ? '#059669' : '#E11D48'}
-                                    />
-                                    <Text className={`text-[10px] font-black uppercase tracking-wider ${
-                                      isActiveCoordsServed ? 'text-emerald-700' : 'text-rose-600'
-                                    }`}>
-                                      {isActiveCoordsServed ? 'Virla Service Area Active' : 'Outside Virla Service Area'}
-                                    </Text>
-                                  </View>
-                                )}
-
-                                {/* Save Button */}
-                                <Pressable
-                                  onPress={async () => {
-                                    setAddressFormAttempted(true);
-
-                                    const houseErr = validateHouseNo(newHouseNo);
-                                    if (houseErr) {
-                                      Alert.alert('Flat / House No. Required', houseErr);
-                                      return;
-                                    }
-
-                                    const bldgErr = validateBuildingName(newBuildingName);
-                                    if (bldgErr) {
-                                      Alert.alert('Building / Society Required', bldgErr);
-                                      return;
-                                    }
-
-                                    const customErr = validateCustomLabel(newCustomLabel, newAddressLabelType);
-                                    if (customErr) {
-                                      Alert.alert('Custom Label Required', customErr);
-                                      return;
-                                    }
-
-                                    if (!activeCoords.lat || !activeCoords.lng || activeCoords.lat === 0 || activeCoords.lng === 0) {
-                                      Alert.alert('Validation Error', 'Verified location coordinates are missing. Please confirm your location on the map.');
-                                      return;
-                                    }
-                                    if (activeCoords.lat < -90 || activeCoords.lat > 90 || activeCoords.lng < -180 || activeCoords.lng > 180) {
-                                      Alert.alert('Validation Error', 'Invalid location coordinates detected. Please confirm your location on the map again.');
-                                      return;
-                                    }
-                                    if (!isMapConfirmed) {
-                                      Alert.alert('Validation Error', 'Please confirm your location pin on the map.');
-                                      return;
-                                    }
-                                    if (placeId && placeId.startsWith('mock-')) {
-                                      Alert.alert('Location Not Verified', 'Ye location Google se verify nahi hui. Search se apna asli address chunein ya map par pin karein.');
-                                      return;
-                                    }
-                                    if (isActiveCoordsServed === false) {
-                                      Alert.alert('Outside Service Area', 'Sorry, Virla is not yet available in this area. Pick a location closer to our trainers.');
-                                      return;
-                                    }
-
-                                    const finalLabel = (newAddressLabelType === 'Custom'
-                                      ? (newCustomLabel.trim() || 'Custom')
-                                      : newAddressLabelType) as 'Home' | 'Office' | 'Gym' | 'Custom';
-
-                                    // Prepend house number and combine building name and tower
-                                    const displayBuilding = newTower.trim() 
-                                      ? `${newBuildingName.trim()} (${newTower.trim()})` 
-                                      : newBuildingName.trim();
-                                    const fullBuilding = `${newHouseNo.trim()}, ${displayBuilding}`;
-                                    
-                                    // Combine floor and geocoded street info
-                                    const fullStreet = [newFloor.trim() ? `${newFloor.trim()}` : '', searchQuery.trim()].filter(Boolean).join(', ');
-
-                                    try {
-                                      const added = await addAddress({
-                                        label: finalLabel,
-                                        building: fullBuilding,
-                                        street: fullStreet,
-                                        landmark: newLandmark.trim(),
-                                        city: 'Mumbai',
-                                        pinCode: '',
-                                        isDefault: false,
-                                        lat: activeCoords.lat,
-                                        lng: activeCoords.lng,
-                                        apartment: newHouseNo.trim(),
-                                        floor: newFloor.trim(),
-                                        notes: newArrivalInstructions.trim(),
-                                        placeId: placeId || undefined
-                                      });
-
-                                      setSelectedAddressId(added.id);
-                                      setIsAddAddressModalVisible(false);
-                                      Alert.alert('Address Saved 🏠', 'Your training venue has been successfully saved with exact GPS coordinates.');
-                                    } catch (err: any) {
-                                      console.error('[DIAGNOSTIC] Saving address failed:', err);
-                                      Alert.alert('Save Failed', `Database error: ${err?.message || 'Could not persist location.'}`);
-                                    }
-                                  }}
-                                  className={`w-full h-14 rounded-2xl items-center justify-center mt-2 ${
-                                    isAddressFormValid ? 'bg-zinc-950' : 'bg-zinc-900'
-                                  }`}
-                                  style={isAddressFormValid ? {
-                                    ...softShadow({ color: '#000', opacity: 0.15, radius: 4, offsetY: 2 }),
-                                  } : undefined}
-                                >
-                                  <Text className="text-xs font-black uppercase tracking-wider text-white">
-                                    Save Location
-                                  </Text>
-                                </Pressable>
-                              </View>
-                            </ScrollView>
-                          </KeyboardAvoidingView>
-                        )}
-                      </View>
-                    </View>
-                  </Modal>
-                </View>
+                <BookingLocationStep
+                  insets={insets}
+                  addresses={addresses}
+                  selectedAddressId={selectedAddressId}
+                  setSelectedAddressId={setSelectedAddressId}
+                  isAreaCoveredByTrainer={isAreaCoveredByTrainer}
+                  isLocationOutsideCoverage={isLocationOutsideCoverage}
+                  setIsLocationOutsideCoverage={setIsLocationOutsideCoverage}
+                  openAddressModal={openAddressModal}
+                  isAddAddressModalVisible={isAddAddressModalVisible}
+                  setIsAddAddressModalVisible={setIsAddAddressModalVisible}
+                  addAddressStep={addAddressStep}
+                  setAddAddressStep={setAddAddressStep}
+                  mapRef={mapRef}
+                  activeCoords={activeCoords}
+                  setActiveCoords={setActiveCoords}
+                  reverseGeocodeTimerRef={reverseGeocodeTimerRef}
+                  geocodeRequestCounterRef={geocodeRequestCounterRef}
+                  isReverseGeocoding={isReverseGeocoding}
+                  setIsReverseGeocoding={setIsReverseGeocoding}
+                  searchQuery={searchQuery}
+                  setSearchQuery={setSearchQuery}
+                  placeId={placeId}
+                  setPlaceId={setPlaceId}
+                  hasConfirmedSearchSelection={hasConfirmedSearchSelection}
+                  setHasConfirmedSearchSelection={setHasConfirmedSearchSelection}
+                  isPinSelectionAuthoritative={isPinSelectionAuthoritative}
+                  setIsPinSelectionAuthoritative={setIsPinSelectionAuthoritative}
+                  resolvedPlaceName={resolvedPlaceName}
+                  setResolvedPlaceName={setResolvedPlaceName}
+                  handleSearchTextChange={handleSearchTextChange}
+                  showSearchDropdown={showSearchDropdown}
+                  googleSuggestions={googleSuggestions}
+                  handleSelectGoogleSuggestion={handleSelectGoogleSuggestion}
+                  handleUseCurrentGps={handleUseCurrentGps}
+                  setIsMapConfirmed={setIsMapConfirmed}
+                  isMapConfirmed={isMapConfirmed}
+                  newHouseNo={newHouseNo}
+                  setNewHouseNo={setNewHouseNo}
+                  newBuildingName={newBuildingName}
+                  setNewBuildingName={setNewBuildingName}
+                  newFloor={newFloor}
+                  setNewFloor={setNewFloor}
+                  newTower={newTower}
+                  setNewTower={setNewTower}
+                  newLandmark={newLandmark}
+                  setNewLandmark={setNewLandmark}
+                  newArrivalInstructions={newArrivalInstructions}
+                  setNewArrivalInstructions={setNewArrivalInstructions}
+                  newAddressLabelType={newAddressLabelType}
+                  setNewAddressLabelType={setNewAddressLabelType}
+                  newCustomLabel={newCustomLabel}
+                  setNewCustomLabel={setNewCustomLabel}
+                  addressFieldTouched={addressFieldTouched}
+                  setAddressFieldTouched={setAddressFieldTouched}
+                  setAddressFormAttempted={setAddressFormAttempted}
+                  showAddressHouseError={showAddressHouseError}
+                  addressHouseError={addressHouseError}
+                  showAddressBuildingError={showAddressBuildingError}
+                  addressBuildingError={addressBuildingError}
+                  showAddressCustomLabelError={showAddressCustomLabelError}
+                  addressCustomLabelError={addressCustomLabelError}
+                  validateHouseNo={validateHouseNo}
+                  validateBuildingName={validateBuildingName}
+                  validateCustomLabel={validateCustomLabel}
+                  isActiveCoordsServed={isActiveCoordsServed}
+                  isAddressFormValid={isAddressFormValid}
+                  addAddress={addAddress}
+                  resolveExactLocation={resolveExactLocation}
+                  user={user}
+                />
               )}
 
               {/* STEP 4: DATE & TIME SELECTOR */}
               {step === 4 && (
-                <View style={{ height: Dimensions.get('window').height - insets.top - 80 }} className="gap-4">
-                  <View>
-                    <Text className="text-[#E11D48] text-xs font-black uppercase tracking-[1.8px] mb-1">
-                      Schedule Day & Time
-                    </Text>
-                    <Text className="text-zinc-950 text-2xl font-black tracking-tight leading-tight">
-                      Select Date & Time
-                    </Text>
-                    <Text className="text-zinc-500 text-sm font-normal mt-1 leading-relaxed">
-                      Choose which calendar day and available hour works best for your home session.
-                    </Text>
-                  </View>
-
-                  {/* Horizontal Date Capsules (Today, Tomorrow, Day After, Calendar) */}
-                  <View className="flex-row justify-between gap-2.5">
-                    {((istNow) => {
-                      const infoToday = getISTDateInfo(istNow);
-                      const tomorrowTime = new Date(istNow.getTime() + 24 * 60 * 60 * 1000);
-                      const infoTomorrow = getISTDateInfo(tomorrowTime);
-                      const dayAfterTime = new Date(istNow.getTime() + 2 * 24 * 60 * 60 * 1000);
-                      const infoDayAfter = getISTDateInfo(dayAfterTime);
-                      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                      const weekdays = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
-                      
-                      const dayAfterDate = new Date(infoDayAfter.year, infoDayAfter.month - 1, infoDayAfter.day);
-                      const dayAfterLabel = weekdays[dayAfterDate.getDay()];
-
-                      return [
-                        { id: 'today', label: 'TODAY', sub: `${infoToday.day} ${months[infoToday.month - 1].toUpperCase()}` },
-                        { id: 'tomorrow', label: 'TOMORROW', sub: `${infoTomorrow.day} ${months[infoTomorrow.month - 1].toUpperCase()}` },
-                        { id: 'dayafter', label: dayAfterLabel, sub: `${infoDayAfter.day} ${months[infoDayAfter.month - 1].toUpperCase()}` },
-                        { id: 'calendar', label: 'CALENDAR', sub: showCalendarPicker ? 'Hide' : 'Pick Date' }
-                      ];
-                    })(getCurrentServerTime()).map((capsule) => {
-                      const isSelected = dateSelectionType === capsule.id;
-                      return (
-                        <Pressable
-                          key={capsule.id}
-                          onPress={async () => {
-                            if (capsule.id === 'calendar') {
-                              setDateSelectionType('calendar');
-                              setShowCalendarPicker(true);
-                              setSelectedDate('');
-                              setSelectedTime('');
-                              return;
-                            }
-                            setDateSelectionType(capsule.id as any);
-                            setShowCalendarPicker(false);
-                            const istNow = getCurrentServerTime();
-                            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                            let targetDateFormatted = '';
-                            if (capsule.id === 'today') {
-                              const info = getISTDateInfo(istNow);
-                              targetDateFormatted = `${months[info.month - 1]} ${info.day}, ${info.year}`;
-                            } else if (capsule.id === 'tomorrow') {
-                              const tomorrowTime = new Date(istNow.getTime() + 24 * 60 * 60 * 1000);
-                              const info = getISTDateInfo(tomorrowTime);
-                              targetDateFormatted = `${months[info.month - 1]} ${info.day}, ${info.year}`;
-                            } else if (capsule.id === 'dayafter') {
-                              const dayAfterTime = new Date(istNow.getTime() + 2 * 24 * 60 * 60 * 1000);
-                              const info = getISTDateInfo(dayAfterTime);
-                              targetDateFormatted = `${months[info.month - 1]} ${info.day}, ${info.year}`;
-                            }
-                            
-                            setSelectedDate(targetDateFormatted);
-                            setSelectedTime('');
-                            loadAvailabilityForSelectedDate(targetDateFormatted);
-                          }}
-                          className={`flex-1 px-1 py-3.5 rounded-2xl border items-center justify-center gap-1 ${
-                            isSelected ? 'bg-zinc-950 border-zinc-950' : 'bg-white border-[#E5E7EB]'
-                          }`}
-                          style={{
-                            ...softShadow({ color: '#101828', opacity: 0.02, radius: 2, offsetY: 1 }),
-                          }}
-                        >
-                          <Text 
-                            numberOfLines={1}
-                            adjustsFontSizeToFit={true}
-                            className={`text-[9px] font-black uppercase tracking-wider text-center ${isSelected ? 'text-white' : 'text-[#101828]'}`}
-                          >
-                            {capsule.label}
-                          </Text>
-                          <Text 
-                            numberOfLines={1}
-                            className={`text-[8px] font-bold text-center mt-0.5 ${isSelected ? 'text-zinc-400' : 'text-[#6B7280]'}`}
-                          >
-                            {capsule.sub}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-
-                  {/* Horizontal Bar under Calendar when Calendar is selected */}
-                  {showCalendarPicker && (
-                    <View className="bg-white p-3 rounded-2xl gap-2 shadow-2xs">
-                      <ScrollView 
-                        horizontal 
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={{ gap: 8, paddingVertical: 2, alignItems: 'center' }}
-                      >
-                        {calendarItems.map((item) => {
-                            if (item.type === 'month-badge') {
-                              return (
-                                <View 
-                                  key={item.key}
-                                  className="px-2 py-1 justify-center mr-1"
-                                >
-                                  <Text className="text-zinc-900 text-xs font-black uppercase tracking-wider">
-                                    {item.shortName}
-                                  </Text>
-                                  <Text className="text-zinc-400 text-[9px] font-semibold">
-                                    {item.fullName}
-                                  </Text>
-                                </View>
-                              );
-                            }
-
-                            const isPicked = selectedDate === item.dateString;
-                            const isAvailable = calendarAvailability[item.dateString] === true;
-                            return (
-                              <Pressable
-                                key={item.key}
-                                onPress={() => {
-                                  setSelectedDate(item.dateString);
-                                  setSelectedTime('');
-                                  loadAvailabilityForSelectedDate(item.dateString);
-                                }}
-                                className={`w-14 h-14 rounded-full border items-center justify-center relative ${
-                                  isPicked ? 'bg-[#E11D48] border-[#E11D48]' : 'bg-zinc-50 border-[#E5E7EB]'
-                                }`}
-                                style={{
-                                  ...softShadow({ color: '#101828', opacity: isPicked ? 0.15 : 0.02, radius: 3, offsetY: 1 }),
-                                }}
-                              >
-                                <Text className={`text-[8px] font-black uppercase tracking-wider text-center ${
-                                  isPicked ? 'text-white/80' : 'text-zinc-400'
-                                }`}>
-                                  {item.weekday}
-                                </Text>
-                                <Text className={`text-sm font-black tracking-tight text-center ${
-                                  isPicked ? 'text-white' : 'text-zinc-900'
-                                }`}>
-                                  {item.dayNum}
-                                </Text>
-                                {/* Availability Status Indicator Dot (Green = Available, Red = Full/Unavailable) */}
-                                <View 
-                                  className={`w-1.5 h-1.5 rounded-full absolute bottom-1 ${
-                                    isPicked 
-                                      ? (isAvailable ? 'bg-emerald-300' : 'bg-rose-300')
-                                      : (isAvailable ? 'bg-emerald-500' : 'bg-red-500')
-                                  }`} 
-                                />
-                              </Pressable>
-                            );
-                          })}
-                      </ScrollView>
-                    </View>
-                  )}
-
-                  {/* Available Time Slots Section (Embedded in Date & Time Step) */}
-                  <View className="flex-1 mt-1">
-                    <View className="mb-2">
-                      <Text className="text-zinc-950 text-lg font-black tracking-tight">
-                        Select Time Slot
-                      </Text>
-                      <Text className="text-zinc-500 text-xs font-normal mt-0.5 leading-relaxed">
-                        Choose an available hour for your coach visit.
-                      </Text>
-                    </View>
-
-                    <ScrollView
-                      showsVerticalScrollIndicator={false}
-                      style={{ flex: 1 }}
-                      contentContainerStyle={{ paddingBottom: 160, gap: 10 }}
-                    >
-
-                    {(() => {
-                      if (!selectedDate) {
-                        return (
-                          <View 
-                            className="bg-white p-8 rounded-[24px] items-center justify-center mt-2 shadow-2xs gap-2"
-                            style={{ minHeight: 160 }}
-                          >
-                            <Feather name="calendar" size={28} color="#9CA3AF" />
-                            <Text className="text-zinc-900 text-sm font-bold text-center">
-                              Select a date from calendar
-                            </Text>
-                            <Text className="text-zinc-500 text-xs text-center">
-                              Choose any date from the bar above to view available time slots.
-                            </Text>
-                          </View>
-                        );
-                      }
-
-                      if (isLoadingAvailability) {
-                        return (
-                          <View 
-                            className="bg-white p-8 rounded-[28px] items-center justify-center mt-2 shadow-sm"
-                            style={{
-                              ...softShadow({ color: '#101828', opacity: 0.02, radius: 6, offsetY: 2 }),
-                              minHeight: 180
-                            }}
-                          >
-                            <Loading size="large" color="#4F46E5" />
-                            <Text className="text-zinc-650 text-xs font-black uppercase tracking-widest text-center mt-4">
-                              Checking availability for {formatToDDMMYYYY(selectedDate)}...
-                            </Text>
-                          </View>
-                        );
-                      }
-
-                      const customerAddress = addresses.find(a => a.id === selectedAddressId);
-                      const customerHasNoCoords = selectedAddressId ? (!customerAddress || customerAddress.lat === undefined || customerAddress.lng === undefined || customerAddress.lat === null || customerAddress.lng === null) : false;
-
-                      if (customerHasNoCoords) {
-                        return (
-                          <View 
-                            className="bg-white p-8 rounded-[28px] items-center gap-6 mt-2 shadow-sm"
-                            style={{
-                              ...softShadow({ color: '#101828', opacity: 0.02, radius: 6, offsetY: 2 }),
-                            }}
-                          >
-                            <View className="w-16 h-16 rounded-full bg-rose-50 items-center justify-center">
-                              <Feather name="map-pin" size={32} color="#E11D48" />
-                            </View>
-                            <View className="items-center gap-2">
-                              <Text className="text-[#101828] text-base font-black tracking-tight text-center">
-                                Location Coordinates Missing
-                              </Text>
-                              <Text className="text-[#6B7280] text-[10px] font-medium leading-relaxed text-center max-w-[80%]">
-                                The selected address does not have valid GPS coordinates. Please select or edit your address with a valid location.
-                              </Text>
-                            </View>
-                            <Pressable
-                              onPress={() => triggerTransition(3)}
-                              className="bg-[#101828] py-4 px-8 rounded-xl items-center justify-center w-full"
-                            >
-                              <Text className="text-white text-xs font-black uppercase tracking-wider">Select Location</Text>
-                            </Pressable>
-                          </View>
-                        );
-                      }
-
-                      const targetCategory = selectedExperience ? (WORKOUT_CATEGORY_MAPPING[selectedExperience.id] || '') : '';
-                      const customerLat = customerAddress?.lat || 0;
-                      const customerLng = customerAddress?.lng || 0;
-                      const finalEligibleTrainers = coaches.filter(coach => {
-                        const assignments = Database.getWorkoutAssignments(coach.id);
-                        const isApproved = assignments.some(a => a.workoutCategory === targetCategory && a.status === 'APPROVED');
-                        const acceptsAll = assignments.some(a => a.workoutCategory === 'All Workouts' && a.status === 'APPROVED');
-                        const workoutApproved = acceptsAll || isApproved;
-
-                        const isOnline = coach.preferences?.online !== false;
-                        const isPartnerApproved = coach.verifiedBadge !== false;
-
-                        const locationStatus = coach.preferences?.operatingLocationStatus;
-                        const locationApproved = locationStatus === 'verified';
-
-                        const trainerLat = coach.preferences?.operatingLatitude;
-                        const trainerLng = coach.preferences?.operatingLongitude;
-                        const radiusLimit = trainerServiceRadiusKm(coach.preferences?.radiusKm);
-
-                        let distance = 999999;
-                        let insideRadius = false;
-                        if (trainerLat !== undefined && trainerLat !== null && trainerLng !== undefined && trainerLng !== null) {
-                          distance = calculateDistanceKm(trainerLat, trainerLng, customerLat, customerLng);
-                          insideRadius = distance <= radiusLimit;
-                        }
-
-                        // Apply gender filters
-                        const trainerGender = (coach.gender || '').toLowerCase();
-                        const genderValid = trainerGender === 'male' || trainerGender === 'female';
-
-                        let genderApproved = false;
-                        if (genderValid) {
-                          if (trainerPref === 'any') {
-                            genderApproved = true;
-                          } else if (trainerPref === 'male') {
-                            genderApproved = trainerGender === 'male';
-                          } else if (trainerPref === 'female') {
-                            genderApproved = trainerGender === 'female';
-                          } else if (trainerPref === 'favourite') {
-                            const clientPref = (Database.getProfile(user.id || '')?.trainerPreference || 'no_preference').toLowerCase();
-                            if (clientPref === 'male') {
-                              genderApproved = trainerGender === 'male';
-                            } else if (clientPref === 'female') {
-                              genderApproved = trainerGender === 'female';
-                            } else {
-                              genderApproved = true;
-                            }
-                          }
-                        }
-
-                        return isOnline && isPartnerApproved && workoutApproved && locationApproved && insideRadius && genderValid && genderApproved;
-                      });
-
-                      const slotsToDisplay = displaySlots;
-
-                      if (slotsToDisplay.length === 0) {
-                        const selectedNormalized = normalizeDate(selectedDate);
-                        const todayNormalized = normalizeDate(getCurrentServerTime());
-                        const tomorrowTime = new Date(getCurrentServerTime().getTime() + 24 * 60 * 60 * 1000);
-                        const tomorrowNormalized = normalizeDate(tomorrowTime);
-
-                        const isTodayVal = (selectedNormalized === todayNormalized);
-                        const isTomorrowVal = (selectedNormalized === tomorrowNormalized);
-                        
-                        let dateLabel = '';
-                        if (isTodayVal) {
-                          dateLabel = 'today';
-                        } else if (isTomorrowVal) {
-                          dateLabel = 'tomorrow';
-                        } else {
-                          const parts = selectedNormalized.split('-');
-                          const y = parseInt(parts[0], 10);
-                          const m = parseInt(parts[1], 10) - 1;
-                          const d = parseInt(parts[2], 10);
-                          const dateObj = new Date(y, m, d);
-                          const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-                          dateLabel = weekdays[dateObj.getDay()];
-                        }
-
-                        const mainText = `Sorry, we're fully booked for ${dateLabel}. Our trainers are in high demand and unfortunately, we don't have any sessions available ${isTodayVal ? 'today' : 'on this date'}.`;
-                        const subText = `Try ${isTodayVal ? 'tomorrow or choose ' : ''}another date to find an available session.`;
-
-                        return (
-                          <View 
-                            className="bg-white p-8 rounded-[28px] items-center gap-6 mt-2 shadow-sm"
-                            style={{
-                              ...softShadow({ color: '#101828', opacity: 0.02, radius: 6, offsetY: 2 }),
-                            }}
-                          >
-                            <View className="w-16 h-16 rounded-full bg-amber-50 items-center justify-center">
-                              <Feather name="flame" size={30} color="#F59E0B" />
-                            </View>
-                            <View className="items-center gap-2">
-                              <Text className="text-zinc-900 text-[10px] font-black uppercase tracking-widest text-center">
-                                WE&apos;RE IN HIGH DEMAND
-                              </Text>
-                              <Text className="text-[#101828] text-base font-black tracking-tight text-center mt-1">
-                                Fully Booked
-                              </Text>
-                              <Text className="text-[#6B7280] text-[11px] font-semibold leading-relaxed text-center max-w-[90%] mt-1">
-                                {mainText}
-                              </Text>
-                              <Text className="text-zinc-400 text-[10px] font-bold text-center max-w-[90%] mt-1">
-                                {subText}
-                              </Text>
-                            </View>
-                            <View className="w-full gap-3">
-                              <Pressable
-                                onPress={() => {
-                                  Alert.alert('Notification Set 🔔', `We will alert you as soon as a coach for ${selectedExperience?.title || 'this workout'} becomes available on this date.`);
-                                }}
-                                className="bg-[#101828] py-4 rounded-xl items-center justify-center"
-                              >
-                                <Text className="text-white text-xs font-black uppercase tracking-wider">Notify Me</Text>
-                              </Pressable>
-                              
-                              <Pressable
-                                onPress={() => triggerTransition(1)}
-                                className="bg-zinc-50 py-4 rounded-xl items-center justify-center"
-                              >
-                                <Text className="text-zinc-800 text-xs font-black uppercase tracking-wider">Try Another Workout</Text>
-                              </Pressable>
-
-                              {trainerPref === 'favourite' && (
-                                <Pressable
-                                  onPress={() => triggerTransition(2)}
-                                  className="bg-zinc-50 py-4 rounded-xl items-center justify-center"
-                                >
-                                  <Text className="text-zinc-800 text-xs font-black uppercase tracking-wider">Change Trainer Preference</Text>
-                                </Pressable>
-                              )}
-                            </View>
-                          </View>
-                        );
-                      }
-
-                      return (
-                        <View className="gap-3.5">
-                          {slotsToDisplay.map((slotObj, idx) => {
-                            const isPicked = selectedTime === slotObj.time;
-                            const isDisabled = !!slotObj.isBooked;
-                            const displayTime = getCustomerDisplayTime(slotObj.time);
-
-                            return (
-                              <Pressable
-                                key={idx}
-                                disabled={isDisabled}
-                                onPress={() => {
-                                  if (isPicked) {
-                                    setSelectedTime('');
-                                  } else {
-                                    handleSelectSlot(slotObj.time, slotObj.trainers || []);
-                                  }
-                                }}
-                                style={{
-                                  height: 80,
-                                  ...softShadow({ color: '#101828', opacity: isPicked ? 0.12 : 0.03, radius: 8, offsetY: 2 }),
-                                }}
-                                className={`px-5 rounded-2xl border flex-row justify-between items-center ${
-                                  isDisabled
-                                    ? 'bg-zinc-50 border-zinc-200 opacity-60'
-                                    : isPicked
-                                    ? 'bg-[#E11D48] border-[#E11D48]'
-                                    : 'bg-white border-[#E5E7EB]'
-                                }`}
-                              >
-                                <View className="flex-row items-center gap-4">
-                                  <View className={`w-8 h-8 rounded-full items-center justify-center ${
-                                    isDisabled ? 'bg-zinc-100' : isPicked ? 'bg-white/20' : 'bg-rose-50'
-                                  }`}>
-                                    <Feather 
-                                      name="clock" 
-                                      size={14} 
-                                      color={isDisabled ? '#9CA3AF' : isPicked ? 'white' : '#E11D48'} 
-                                    />
-                                  </View>
-                                  <View className="gap-1">
-                                    <View className="flex-row items-center gap-2">
-                                      <Text 
-                                        className={`text-sm font-extrabold tracking-tight ${
-                                          isDisabled ? 'text-zinc-400 line-through' : isPicked ? 'text-white' : 'text-zinc-900'
-                                        }`}
-                                      >
-                                        {displayTime}
-                                      </Text>
-                                      <View className={`px-2 py-0.5 rounded-md ${
-                                        isPicked ? 'bg-white/20' : 'bg-zinc-100'
-                                      }`}>
-                                        <Text className={`text-[8px] font-extrabold tracking-wider ${
-                                          isPicked ? 'text-white' : 'text-zinc-500'
-                                        }`}>1 HR SESSION</Text>
-                                      </View>
-                                    </View>
-                                    <Text className={`text-[9px] font-black tracking-wider uppercase ${
-                                      isPicked ? 'text-rose-100' : 'text-[#6B7280]'
-                                    }`}>
-                                      {isDisabled ? 'UNAVAILABLE' : 'AVAILABLE'}
-                                    </Text>
-                                  </View>
-                                </View>
-                                
-                                {/* Right badge or checkmark indicator */}
-                                <View className="flex-row items-center gap-2">
-                                  {isPicked ? (
-                                    <View className="w-6 h-6 rounded-full bg-white items-center justify-center">
-                                      <Feather name="check" size={14} color="#E11D48" />
-                                    </View>
-                                  ) : isDisabled ? (
-                                    <Text className="text-zinc-400 text-[10px] font-black uppercase tracking-wider">FULL</Text>
-                                  ) : (
-                                    <View className="w-6 h-6 rounded-full bg-zinc-50" />
-                                  )}
-                                </View>
-                              </Pressable>
-                            );
-                          })}
-                        </View>
-                      );
-                    })()}
-                    </ScrollView>
-                  </View>
-                </View>
+                <BookingDateTimeStep
+                  insets={insets}
+                  dateSelectionType={dateSelectionType}
+                  setDateSelectionType={setDateSelectionType}
+                  showCalendarPicker={showCalendarPicker}
+                  setShowCalendarPicker={setShowCalendarPicker}
+                  selectedDate={selectedDate}
+                  setSelectedDate={setSelectedDate}
+                  selectedTime={selectedTime}
+                  setSelectedTime={setSelectedTime}
+                  loadAvailabilityForSelectedDate={loadAvailabilityForSelectedDate}
+                  calendarItems={calendarItems}
+                  calendarAvailability={calendarAvailability}
+                  isLoadingAvailability={isLoadingAvailability}
+                  addresses={addresses}
+                  selectedAddressId={selectedAddressId}
+                  triggerTransition={triggerTransition}
+                  displaySlots={displaySlots}
+                  selectedExperience={selectedExperience}
+                  trainerPref={trainerPref}
+                  handleSelectSlot={handleSelectSlot}
+                />
               )}
 
               {/* STEP 5: HEALTH & SAFETY QUESTIONNAIRE */}
               {step === 5 && (
-                <View className="gap-6 pb-28">
-                  {/* Header Title Section */}
-                  <View>
-                    <View className="flex-row items-center gap-1.5 mb-1">
-                      <Text className="text-[#E11D48] text-xs font-black uppercase tracking-[1.8px]">
-                        YOUR SAFETY COMES FIRST
-                      </Text>
-                      <Text className="text-sm">❤️</Text>
-                    </View>
-                    <Text className="text-zinc-950 text-2xl font-black tracking-tight leading-tight">
-                      Let’s personalise your workout
-                    </Text>
-                    <Text className="text-zinc-500 text-sm font-normal mt-1.5 leading-relaxed">
-                      Help us understand your fitness routine and health needs so your trainer can prepare a suitable session.
-                    </Text>
-                  </View>
-
-                  {/* Question 1: Workout Frequency (Radio - Select one) */}
-                  <View className={`bg-white border p-5 rounded-[24px] shadow-2xs gap-3.5 ${
-                    healthValidationErrors.workoutFrequency ? 'border-rose-400 bg-rose-50/20' : 'border-[#E5E7EB]'
-                  }`}>
-                    <View>
-                      <Text className="text-zinc-900 text-sm font-bold tracking-tight">
-                        1. How often do you work out?
-                      </Text>
-                      <Text className="text-zinc-400 text-xs font-medium mt-0.5">
-                        Select one.
-                      </Text>
-                      {healthValidationErrors.workoutFrequency && (
-                        <View className="flex-row items-center gap-1.5 mt-1.5">
-                          <Feather name="alert-circle" size={12} color="#E11D48" />
-                          <Text className="text-[#E11D48] text-[11px] font-semibold">
-                            {healthValidationErrors.workoutFrequency}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                    <View className="gap-2">
-                      {[
-                        'Rarely or never',
-                        '1–2 days a week',
-                        '3–4 days a week',
-                        '5 or more days a week',
-                      ].map((opt) => {
-                        const isSelected = workoutFrequency === opt;
-                        return (
-                          <Pressable
-                            key={opt}
-                            onPress={() => {
-                              setWorkoutFrequency(opt);
-                              if (healthValidationErrors.workoutFrequency) {
-                                setHealthValidationErrors(prev => {
-                                  const n = { ...prev };
-                                  delete n.workoutFrequency;
-                                  return n;
-                                });
-                              }
-                            }}
-                            className={`flex-row items-center justify-between p-3.5 rounded-2xl border transition-all ${
-                              isSelected
-                                ? 'bg-rose-50/60 border-[#E11D48]'
-                                : 'bg-zinc-50/60 border-zinc-200/80'
-                            }`}
-                          >
-                            <Text
-                              className={`text-xs font-semibold ${
-                                isSelected ? 'text-zinc-950 font-bold' : 'text-zinc-700'
-                              }`}
-                            >
-                              {opt}
-                            </Text>
-                            <View
-                              className={`w-5 h-5 rounded-full items-center justify-center border ${
-                                isSelected
-                                  ? 'border-[#E11D48] bg-[#E11D48]'
-                                  : 'border-zinc-300 bg-white'
-                              }`}
-                            >
-                              {isSelected && (
-                                <View className="w-2 h-2 rounded-full bg-white" />
-                              )}
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-
-                  {/* Question 2: Injuries or Pain (Checkbox - Select all that apply) */}
-                  <View className={`bg-white border p-5 rounded-[24px] shadow-2xs gap-3.5 ${
-                    (healthValidationErrors.injuriesOrPain || healthValidationErrors.otherInjury) ? 'border-rose-400 bg-rose-50/20' : 'border-[#E5E7EB]'
-                  }`}>
-                    <View>
-                      <Text className="text-zinc-900 text-sm font-bold tracking-tight">
-                        2. Do you currently have any injuries or pain?
-                      </Text>
-                      <Text className="text-zinc-400 text-xs font-medium mt-0.5">
-                        Select all that apply.
-                      </Text>
-                      {healthValidationErrors.injuriesOrPain && (
-                        <View className="flex-row items-center gap-1.5 mt-1.5">
-                          <Feather name="alert-circle" size={12} color="#E11D48" />
-                          <Text className="text-[#E11D48] text-[11px] font-semibold">
-                            {healthValidationErrors.injuriesOrPain}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                    <View className="gap-2">
-                      {[
-                        'No injuries or pain',
-                        'Back or neck pain',
-                        'Knee or joint pain',
-                        'Shoulder or wrist injury',
-                        'Muscle injury or strain',
-                        'Other injury or pain',
-                      ].map((opt) => {
-                        const isSelected = injuriesOrPain.includes(opt);
-                        return (
-                          <Pressable
-                            key={opt}
-                            onPress={() => {
-                              if (healthValidationErrors.injuriesOrPain) {
-                                setHealthValidationErrors(prev => {
-                                  const n = { ...prev };
-                                  delete n.injuriesOrPain;
-                                  return n;
-                                });
-                              }
-                              if (opt === 'No injuries or pain') {
-                                setInjuriesOrPain(['No injuries or pain']);
-                                setOtherInjuryText('');
-                              } else {
-                                const filtered = injuriesOrPain.filter(
-                                  (item) => item !== 'No injuries or pain'
-                                );
-                                if (isSelected) {
-                                  const next = filtered.filter((item) => item !== opt);
-                                  setInjuriesOrPain(
-                                    next.length > 0 ? next : ['No injuries or pain']
-                                  );
-                                  if (opt === 'Other injury or pain') {
-                                    setOtherInjuryText('');
-                                  }
-                                } else {
-                                  setInjuriesOrPain([...filtered, opt]);
-                                }
-                              }
-                            }}
-                            className={`flex-row items-center justify-between p-3.5 rounded-2xl border ${
-                              isSelected
-                                ? 'bg-rose-50/60 border-[#E11D48]'
-                                : 'bg-zinc-50/60 border-zinc-200/80'
-                            }`}
-                          >
-                            <Text
-                              className={`text-xs font-semibold ${
-                                isSelected ? 'text-zinc-950 font-bold' : 'text-zinc-700'
-                              }`}
-                            >
-                              {opt}
-                            </Text>
-                            <View
-                              className={`w-5 h-5 rounded-md items-center justify-center border ${
-                                isSelected
-                                  ? 'border-[#E11D48] bg-[#E11D48]'
-                                  : 'border-zinc-300 bg-white'
-                              }`}
-                            >
-                              {isSelected && (
-                                <Feather name="check" size={13} color="#FFFFFF" />
-                              )}
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-
-                    {/* Inline Input Box for "Other injury or pain" */}
-                    {injuriesOrPain.includes('Other injury or pain') && (
-                      <View className="mt-1 gap-1.5">
-                        <Text className="text-zinc-700 text-xs font-semibold">
-                          Specify injury or pain details <Text className="text-rose-500">*</Text>
-                        </Text>
-                        <TextInput
-                          value={otherInjuryText}
-                          onChangeText={(txt) => {
-                            setOtherInjuryText(txt);
-                            if (healthValidationErrors.otherInjury && txt.trim()) {
-                              setHealthValidationErrors(prev => {
-                                const n = { ...prev };
-                                delete n.otherInjury;
-                                return n;
-                              });
-                            }
-                          }}
-                          placeholder="e.g. Lower back stiffness, right ankle sprain"
-                          placeholderTextColor="#9CA3AF"
-                          className={`bg-zinc-50 border p-3.5 rounded-2xl text-xs font-medium text-zinc-900 ${
-                            healthValidationErrors.otherInjury ? 'border-rose-400 bg-rose-50/40' : 'border-zinc-200/90'
-                          }`}
-                          maxLength={120}
-                        />
-                        {healthValidationErrors.otherInjury && (
-                          <View className="flex-row items-center gap-1.5 pl-1">
-                            <Feather name="alert-circle" size={12} color="#E11D48" />
-                            <Text className="text-[#E11D48] text-[11px] font-semibold">
-                              {healthValidationErrors.otherInjury}
-                            </Text>
-                          </View>
-                        )}
-                      </View>
-                    )}
-                  </View>
-
-                  {/* Question 3: Health Conditions (Checkbox - Select all that apply) */}
-                  <View className={`bg-white border p-5 rounded-[24px] shadow-2xs gap-3.5 ${
-                    (healthValidationErrors.healthConditions || healthValidationErrors.otherHealth) ? 'border-rose-400 bg-rose-50/20' : 'border-[#E5E7EB]'
-                  }`}>
-                    <View>
-                      <Text className="text-zinc-900 text-sm font-bold tracking-tight">
-                        3. Do you have any health conditions your trainer should know about?
-                      </Text>
-                      <Text className="text-zinc-400 text-xs font-medium mt-0.5">
-                        Select all that apply.
-                      </Text>
-                      {healthValidationErrors.healthConditions && (
-                        <View className="flex-row items-center gap-1.5 mt-1.5">
-                          <Feather name="alert-circle" size={12} color="#E11D48" />
-                          <Text className="text-[#E11D48] text-[11px] font-semibold">
-                            {healthValidationErrors.healthConditions}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                    <View className="gap-2">
-                      {[
-                        'None',
-                        'Heart or blood pressure condition',
-                        'Asthma or breathing condition',
-                        'Diabetes',
-                        'Other health condition',
-                        'Prefer not to say',
-                      ].map((opt) => {
-                        const isSelected = healthConditions.includes(opt);
-                        return (
-                          <Pressable
-                            key={opt}
-                            onPress={() => {
-                              if (healthValidationErrors.healthConditions) {
-                                setHealthValidationErrors(prev => {
-                                  const n = { ...prev };
-                                  delete n.healthConditions;
-                                  return n;
-                                });
-                              }
-                              if (opt === 'None' || opt === 'Prefer not to say') {
-                                setHealthConditions([opt]);
-                                setOtherHealthText('');
-                              } else {
-                                const filtered = healthConditions.filter(
-                                  (item) => item !== 'None' && item !== 'Prefer not to say'
-                                );
-                                if (isSelected) {
-                                  const next = filtered.filter((item) => item !== opt);
-                                  setHealthConditions(
-                                    next.length > 0 ? next : ['None']
-                                  );
-                                  if (opt === 'Other health condition') {
-                                    setOtherHealthText('');
-                                  }
-                                } else {
-                                  setHealthConditions([...filtered, opt]);
-                                }
-                              }
-                            }}
-                            className={`flex-row items-center justify-between p-3.5 rounded-2xl border ${
-                              isSelected
-                                ? 'bg-rose-50/60 border-[#E11D48]'
-                                : 'bg-zinc-50/60 border-zinc-200/80'
-                            }`}
-                          >
-                            <Text
-                              className={`text-xs font-semibold ${
-                                isSelected ? 'text-zinc-950 font-bold' : 'text-zinc-700'
-                              }`}
-                            >
-                              {opt}
-                            </Text>
-                            <View
-                              className={`w-5 h-5 rounded-md items-center justify-center border ${
-                                isSelected
-                                  ? 'border-[#E11D48] bg-[#E11D48]'
-                                  : 'border-zinc-300 bg-white'
-                              }`}
-                            >
-                              {isSelected && (
-                                <Feather name="check" size={13} color="#FFFFFF" />
-                              )}
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-
-                    {/* Inline Input Box for "Other health condition" */}
-                    {healthConditions.includes('Other health condition') && (
-                      <View className="mt-1 gap-1.5">
-                        <Text className="text-zinc-700 text-xs font-semibold">
-                          Specify health condition details <Text className="text-rose-500">*</Text>
-                        </Text>
-                        <TextInput
-                          value={otherHealthText}
-                          onChangeText={(txt) => {
-                            setOtherHealthText(txt);
-                            if (healthValidationErrors.otherHealth && txt.trim()) {
-                              setHealthValidationErrors(prev => {
-                                const n = { ...prev };
-                                delete n.otherHealth;
-                                return n;
-                              });
-                            }
-                          }}
-                          placeholder="e.g. Hypertension, vertigo, post-surgery recovery"
-                          placeholderTextColor="#9CA3AF"
-                          className={`bg-zinc-50 border p-3.5 rounded-2xl text-xs font-medium text-zinc-900 ${
-                            healthValidationErrors.otherHealth ? 'border-rose-400 bg-rose-50/40' : 'border-zinc-200/90'
-                          }`}
-                          maxLength={120}
-                        />
-                        {healthValidationErrors.otherHealth && (
-                          <View className="flex-row items-center gap-1.5 pl-1">
-                            <Feather name="alert-circle" size={12} color="#E11D48" />
-                            <Text className="text-[#E11D48] text-[11px] font-semibold">
-                              {healthValidationErrors.otherHealth}
-                            </Text>
-                          </View>
-                        )}
-                      </View>
-                    )}
-                  </View>
-
-                  {/* Question 4: Doctor Advice (Radio - Select one) */}
-                  <View className={`bg-white border p-5 rounded-[24px] shadow-2xs gap-3.5 ${
-                    healthValidationErrors.doctorAdvice ? 'border-rose-400 bg-rose-50/20' : 'border-[#E5E7EB]'
-                  }`}>
-                    <View>
-                      <Text className="text-zinc-900 text-sm font-bold tracking-tight">
-                        4. Has a doctor advised you to avoid any exercises or physical activities?
-                      </Text>
-                      <Text className="text-zinc-400 text-xs font-medium mt-0.5">
-                        Select one.
-                      </Text>
-                      {healthValidationErrors.doctorAdvice && (
-                        <View className="flex-row items-center gap-1.5 mt-1.5">
-                          <Feather name="alert-circle" size={12} color="#E11D48" />
-                          <Text className="text-[#E11D48] text-[11px] font-semibold">
-                            {healthValidationErrors.doctorAdvice}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                    <View className="gap-2">
-                      {[
-                        'No',
-                        'Yes',
-                        'Not sure',
-                        'Prefer not to say',
-                      ].map((opt) => {
-                        const isSelected = doctorAdvice === opt;
-                        return (
-                          <Pressable
-                            key={opt}
-                            onPress={() => {
-                              setDoctorAdvice(opt);
-                              if (healthValidationErrors.doctorAdvice) {
-                                setHealthValidationErrors(prev => {
-                                  const n = { ...prev };
-                                  delete n.doctorAdvice;
-                                  return n;
-                                });
-                              }
-                            }}
-                            className={`flex-row items-center justify-between p-3.5 rounded-2xl border ${
-                              isSelected
-                                ? 'bg-rose-50/60 border-[#E11D48]'
-                                : 'bg-zinc-50/60 border-zinc-200/80'
-                            }`}
-                          >
-                            <Text
-                              className={`text-xs font-semibold ${
-                                isSelected ? 'text-zinc-950 font-bold' : 'text-zinc-700'
-                              }`}
-                            >
-                              {opt}
-                            </Text>
-                            <View
-                              className={`w-5 h-5 rounded-full items-center justify-center border ${
-                                isSelected
-                                  ? 'border-[#E11D48] bg-[#E11D48]'
-                                  : 'border-zinc-300 bg-white'
-                              }`}
-                            >
-                              {isSelected && (
-                                <View className="w-2 h-2 rounded-full bg-white" />
-                              )}
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-
-                  {/* Question 5: Additional note for trainer */}
-                  <View className="bg-white p-5 rounded-[24px] shadow-2xs gap-3">
-                    <View className="flex-row items-center justify-between">
-                      <Text className="text-zinc-900 text-sm font-bold tracking-tight">
-                        5. Is there anything else your trainer should know?
-                      </Text>
-                      <Text className="text-zinc-400 text-xs font-semibold">
-                        Optional
-                      </Text>
-                    </View>
-                    <View className={`bg-zinc-50 border rounded-2xl p-3.5 ${
-                      healthValidationErrors.safetyNotes ? 'border-rose-400 bg-rose-50/40' : 'border-zinc-200/90'
-                    }`}>
-                      <TextInput
-                        multiline
-                        numberOfLines={3}
-                        value={safetyNotes}
-                        onChangeText={(txt) => {
-                          setSafetyNotes(txt);
-                          if (txt.length <= 250 && healthValidationErrors.safetyNotes) {
-                            setHealthValidationErrors(prev => {
-                              const n = { ...prev };
-                              delete n.safetyNotes;
-                              return n;
-                            });
-                          }
-                        }}
-                        placeholder="Add a note (e.g. recovering from mild shoulder strain, prefers low impact)"
-                        placeholderTextColor="#9CA3AF"
-                        className="text-zinc-900 text-xs font-medium h-16 text-start"
-                        style={{ minHeight: 60, padding: 0, textAlignVertical: 'top' }}
-                        maxLength={250}
-                      />
-                      <Text className={`text-right text-[10px] font-medium mt-1 ${
-                        safetyNotes.length >= 240 ? 'text-rose-500 font-bold' : 'text-zinc-400'
-                      }`}>
-                        {safetyNotes.length}/250
-                      </Text>
-                    </View>
-                    {healthValidationErrors.safetyNotes && (
-                      <View className="flex-row items-center gap-1.5 pl-1">
-                        <Feather name="alert-circle" size={12} color="#E11D48" />
-                        <Text className="text-[#E11D48] text-[11px] font-semibold">
-                          {healthValidationErrors.safetyNotes}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  {/* Trust Banner */}
-                  <View className="bg-zinc-100/70 p-4 rounded-2xl flex-row items-start gap-2.5">
-                    <Feather name="shield" size={16} color="#E11D48" style={{ marginTop: 2 }} />
-                    <Text className="text-zinc-600 text-xs font-medium flex-1 leading-5">
-                      Your safety matters. Please share any relevant health concerns or exercise restrictions with your trainer before your session.
-                    </Text>
-                  </View>
-
-                  {/* Save & Continue Primary Action */}
-                  <Pressable
-                    onPress={handleNext}
-                    style={{
-                      backgroundColor: '#E11D48',
-                      height: 52,
-                      borderRadius: 26,
-                      ...softShadow({ color: '#E11D48', opacity: 0.28, radius: 10, offsetY: 4 }),
-                    }}
-                    className="w-full items-center justify-center flex-row gap-2 mt-1"
-                  >
-                    <Text className="text-white text-xs font-black uppercase tracking-wider">
-                      SAVE & CONTINUE
-                    </Text>
-                    <Feather name="arrow-right" size={15} color="#FFFFFF" />
-                  </Pressable>
-                </View>
+                <BookingHealthSafetyStep
+                  workoutFrequency={workoutFrequency}
+                  setWorkoutFrequency={setWorkoutFrequency}
+                  injuriesOrPain={injuriesOrPain}
+                  setInjuriesOrPain={setInjuriesOrPain}
+                  otherInjuryText={otherInjuryText}
+                  setOtherInjuryText={setOtherInjuryText}
+                  healthConditions={healthConditions}
+                  setHealthConditions={setHealthConditions}
+                  otherHealthText={otherHealthText}
+                  setOtherHealthText={setOtherHealthText}
+                  doctorAdvice={doctorAdvice}
+                  setDoctorAdvice={setDoctorAdvice}
+                  safetyNotes={safetyNotes}
+                  setSafetyNotes={setSafetyNotes}
+                  healthValidationErrors={healthValidationErrors}
+                  setHealthValidationErrors={setHealthValidationErrors}
+                  onContinue={handleNext}
+                />
               )}
 
               {/* STEP 6: REVIEW & CONFIRM */}
               {step === 6 && (
-                <View className="gap-6 pb-6">
-                  {/* Reservation countdown warning alert */}
-                  {reservationTimeLeft > 0 && (
-                    <View className="bg-amber-50 border border-amber-200 p-3.5 rounded-2xl flex-row items-center justify-between shadow-sm">
-                      <View className="flex-row items-center gap-2">
-                        <Feather name="clock" size={15} color="#D97706" />
-                        <Text className="text-amber-800 text-xs font-medium">
-                          Slot reserved. Complete checkout in:
-                        </Text>
-                      </View>
-                      <Text className="text-amber-900 text-sm font-bold tracking-wide">
-                        {Math.floor(reservationTimeLeft / 60)}:{(reservationTimeLeft % 60).toString().padStart(2, '0')}
-                      </Text>
-                    </View>
-                  )}
-
-                  {/* Section 1 — Booking Summary Card */}
-                  <View 
-                    className="bg-white p-5 rounded-[28px] shadow-sm gap-4"
-                    style={{
-                      ...softShadow({ color: '#101828', opacity: 0.02, radius: 6, offsetY: 2 }),
-                    }}
-                  >
-                    {/* Card Header: Calendar Icon, Title, Edit Button */}
-                    <View className="flex-row justify-between items-center">
-                      <View className="flex-row items-center gap-2.5">
-                        <View className="w-8 h-8 rounded-full bg-rose-50 items-center justify-center">
-                          <Feather name="calendar" size={14} color="#E11D48" />
-                        </View>
-                        <Text className="text-zinc-900 text-sm font-bold tracking-tight">Booking Summary</Text>
-                      </View>
-                      <Pressable
-                        onPress={() => triggerTransition(1)}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        className="bg-rose-50 border border-rose-100 rounded-xl px-3 py-1.5 flex-row items-center gap-1.5"
-                      >
-                        <Feather name="edit-2" size={12} color="#E11D48" />
-                        <Text className="text-[#E11D48] text-xs font-semibold">Edit</Text>
-                      </Pressable>
-                    </View>
-
-                    {/* Workout Info: Thumbnail, Title, Solo Badge */}
-                    <View className="flex-row gap-4 items-center mt-1">
-                      <ExpoImage
-                        source={{ uri: getWorkoutImage(selectedExperience?.id || 'exp-strength') }}
-                        className="w-20 h-20 rounded-[20px] bg-zinc-50"
-                        contentFit="cover"
-                        cachePolicy="memory-disk"
-                      />
-                      <View className="flex-1 gap-1.5">
-                        <Text className="text-[#101828] text-base font-bold tracking-tight">{selectedExperience?.title || 'Workout Session'}</Text>
-                        <View className="flex-row">
-                          <View className="bg-rose-50 border border-rose-100 px-2.5 py-1 rounded-full flex-row items-center gap-1.5">
-                            <Feather name="user" size={10} color="#E11D48" />
-                            <Text className="text-[#E11D48] text-[11px] font-semibold">Solo Session</Text>
-                          </View>
-                        </View>
-                      </View>
-                    </View>
-
-                    {/* Summary Row Items */}
-                    <View className="mt-2">
-                      {/* Date Row */}
-                      <View className="border-t border-dashed border-[#E5E7EB] py-3.5 flex-row justify-between items-center">
-                        <View className="flex-row items-center gap-2">
-                          <Feather name="calendar" size={15} color="#6B7280" />
-                          <Text className="text-[#6B7280] text-[13px] font-medium">Date</Text>
-                        </View>
-                        <Text className="text-[#101828] text-[13px] font-bold">{getFormattedDateLabel()}</Text>
-                      </View>
-
-                      {/* Time Row */}
-                      <View className="border-t border-dashed border-[#E5E7EB] py-3.5 flex-row justify-between items-center">
-                        <View className="flex-row items-center gap-2">
-                          <Feather name="clock" size={15} color="#6B7280" />
-                          <Text className="text-[#6B7280] text-[13px] font-medium">Time</Text>
-                        </View>
-                        <Text className="text-[#101828] text-[13px] font-bold">
-                          {getCustomerDisplayTime(selectedTime)} <Text className="text-[#6B7280] font-normal">({selectedExperience?.duration || 60} min)</Text>
-                        </Text>
-                      </View>
-
-                      {/* Trainer Preference Row */}
-                      <View className="border-t border-dashed border-[#E5E7EB] py-3.5 flex-row justify-between items-center">
-                        <View className="flex-row items-center gap-2">
-                          <Feather name="user" size={15} color="#6B7280" />
-                          <Text className="text-[#6B7280] text-[13px] font-medium">Trainer Preference</Text>
-                        </View>
-                        <Text className="text-[#101828] text-[13px] font-bold">
-                          {trainerPref === 'any' ? 'No Preference' : trainerPref === 'female' ? 'Female Trainer' : trainerPref === 'male' ? 'Male Trainer' : 'Favorite Trainer'}
-                        </Text>
-                      </View>
-
-                      {/* Location Row */}
-                      <View className="border-t border-dashed border-[#E5E7EB] py-3.5 flex-row justify-between items-start">
-                        <View className="flex-row items-center gap-2 mt-0.5">
-                          <Feather name="map-pin" size={15} color="#6B7280" />
-                          <Text className="text-[#6B7280] text-[13px] font-medium">Location</Text>
-                        </View>
-                        <Text className="text-[#101828] text-[13px] font-bold max-w-[60%] text-right leading-relaxed">
-                          {addresses.find(a => a.id === selectedAddressId)?.addressLine || 'Selected Location'}
-                        </Text>
-                      </View>
-
-                      {/* Credits Row */}
-                      <View className="border-t border-dashed border-[#E5E7EB] pt-3.5 flex-row justify-between items-center">
-                        <View className="flex-row items-center gap-2">
-                          <Feather name="credit-card" size={15} color="#6B7280" />
-                          <Text className="text-[#6B7280] text-[13px] font-medium">Credits</Text>
-                        </View>
-                        <Text className="text-[#101828] text-[13px] font-bold">1 Credit will be used</Text>
-                      </View>
-                    </View>
-                  </View>
-
-                  {/* About Your Health Summary Card */}
-                  <View
-                    className="bg-white p-4.5 rounded-[24px] shadow-2xs gap-3"
-                    style={{
-                      ...softShadow({ color: '#101828', opacity: 0.02, radius: 6, offsetY: 2 }),
-                    }}
-                  >
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-2">
-                        <View className="w-7 h-7 rounded-full bg-rose-50 items-center justify-center">
-                          <Feather name="heart" size={13} color="#E11D48" />
-                        </View>
-                        <Text className="text-zinc-900 text-[13px] font-bold tracking-tight">
-                          About your health
-                        </Text>
-                      </View>
-                      <Pressable
-                        onPress={() => setShowHealthDetailsModal(true)}
-                        className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-100"
-                      >
-                        <Text className="text-[#E11D48] text-[11px] font-black uppercase tracking-wider">
-                          View All
-                        </Text>
-                      </Pressable>
-                    </View>
-                    <Text className="text-zinc-500 text-xs font-normal leading-relaxed">
-                      Workout: {workoutFrequency} • Pain: {injuriesOrPain.join(', ')}
-                    </Text>
-                  </View>
-
-                  {/* Section 2 — Note to Your Trainer (Optional) */}
-                  <View className="gap-3 mt-1">
-                    {/* Header: Clipboard Icon, Title, Subtitle */}
-                    <View className="flex-row gap-3 items-center">
-                      <View className="w-9 h-9 rounded-full bg-rose-50 items-center justify-center">
-                        <Feather name="edit-3" size={16} color="#E11D48" />
-                      </View>
-                      <View className="flex-1">
-                        <View className="flex-row items-center gap-1.5">
-                          <Text className="text-[#101828] text-sm font-bold tracking-tight">Note to Your Trainer</Text>
-                          <Text className="text-[#6B7280] text-xs font-medium">(Optional)</Text>
-                        </View>
-                        <Text className="text-[#6B7280] text-xs font-normal mt-0.5">Share anything that will help your trainer prepare better.</Text>
-                      </View>
-                    </View>
-
-                    {/* Chips horizontal scroll */}
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row gap-2 mt-1 py-1" contentContainerStyle={{ gap: 8 }}>
-                      {[
-                        { label: 'I have yoga mat', icon: 'award' },
-                        { label: 'I have injury', icon: 'activity' },
-                        { label: 'Security gate access', icon: 'shield' },
-                        { label: 'Bring resistance bands', icon: 'gift' },
-                        { label: 'Other', icon: 'chevron-down' }
-                      ].map((chip) => {
-                        const isSelected = trainerNote.includes(chip.label);
-                        return (
-                          <Pressable
-                            key={chip.label}
-                            onPress={() => handleChipPress(chip.label)}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            className={`px-3.5 py-2 rounded-full border flex-row items-center gap-1.5 ${
-                              isSelected ? 'bg-rose-100/80 border-rose-300' : 'bg-rose-50/50 border-rose-100'
-                            }`}
-                          >
-                            <Feather name={chip.icon as any} size={12} color="#E11D48" />
-                            <Text className="text-[#E11D48] text-xs font-semibold">{chip.label}</Text>
-                          </Pressable>
-                        );
-                      })}
-                    </ScrollView>
-
-                    {/* Multiline text box */}
-                    <View className="relative bg-white rounded-2xl p-4 mt-0.5">
-                      <TextInput
-                        ref={noteInputRef}
-                        multiline
-                        numberOfLines={4}
-                        value={trainerNote}
-                        onChangeText={(text) => {
-                          if (text.length <= 250) {
-                            setTrainerNote(text);
-                          }
-                        }}
-                        placeholder="Anything else your trainer should know..."
-                        placeholderTextColor="#9CA3AF"
-                        className="text-[#101828] text-sm font-medium h-20 text-start"
-                        style={{ minHeight: 80, padding: 0, textAlignVertical: 'top' }}
-                        maxLength={250}
-                      />
-                      <Text className="text-right text-[#9CA3AF] text-xs font-medium mt-1">
-                        {trainerNote.length}/250
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Section 3 — Session Policies Card */}
-                  <View 
-                    className="bg-white p-5 rounded-[28px] shadow-sm gap-4 mt-1"
-                    style={{
-                      ...softShadow({ color: '#101828', opacity: 0.02, radius: 6, offsetY: 2 }),
-                    }}
-                  >
-                    {/* Header: Shield Icon, Title & View Details button */}
-                    <View className="flex-row justify-between items-center">
-                      <View className="flex-row items-center gap-2.5 flex-1 pr-2">
-                        <View className="w-8 h-8 rounded-full bg-amber-50 items-center justify-center">
-                          <Feather name="shield" size={15} color="#D97706" />
-                        </View>
-                        <View className="flex-1">
-                          <Text className="text-zinc-900 text-sm font-bold tracking-tight">Session Policies</Text>
-                          <Text className="text-zinc-500 text-xs font-normal mt-0.5">Cancellation, safety & session rules</Text>
-                        </View>
-                      </View>
-                      <Pressable
-                        onPress={() => router.push('/legal-center')}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        className="bg-zinc-50 rounded-xl px-3 py-1.5 flex-row items-center gap-1"
-                      >
-                        <Text className="text-zinc-700 text-xs font-semibold">View Details</Text>
-                        <Feather name="chevron-right" size={12} color="#6B7280" />
-                      </Pressable>
-                    </View>
-
-                    {/* 2x2 Highlights Grid */}
-                    <View className="bg-zinc-50/80 rounded-2xl p-3 gap-2.5">
-                      <View className="flex-row gap-2.5">
-                        <View className="flex-1 bg-white p-2.5 rounded-xl flex-row items-center gap-2.5">
-                          <View className="w-7 h-7 rounded-lg bg-indigo-50 items-center justify-center">
-                            <Feather name="clock" size={13} color="#4F46E5" />
-                          </View>
-                          <View className="flex-1">
-                            <Text className="text-zinc-900 text-xs font-bold leading-tight">15 Min Grace</Text>
-                            <Text className="text-zinc-500 text-[10px] font-normal leading-tight mt-0.5">Preparation window</Text>
-                          </View>
-                        </View>
-
-                        <View className="flex-1 bg-white p-2.5 rounded-xl flex-row items-center gap-2.5">
-                          <View className="w-7 h-7 rounded-lg bg-emerald-50 items-center justify-center">
-                            <Feather name="activity" size={13} color="#059669" />
-                          </View>
-                          <View className="flex-1">
-                            <Text className="text-zinc-900 text-xs font-bold leading-tight">60 Min Workout</Text>
-                            <Text className="text-zinc-500 text-[10px] font-normal leading-tight mt-0.5">Starts after OTP</Text>
-                          </View>
-                        </View>
-                      </View>
-
-                      <View className="flex-row gap-2.5">
-                        <View className="flex-1 bg-white p-2.5 rounded-xl flex-row items-center gap-2.5">
-                          <View className="w-7 h-7 rounded-lg bg-rose-50 items-center justify-center">
-                            <Feather name="shield" size={13} color="#E11D48" />
-                          </View>
-                          <View className="flex-1">
-                            <Text className="text-zinc-900 text-xs font-bold leading-tight">Fair & Clear</Text>
-                            <Text className="text-zinc-500 text-[10px] font-normal leading-tight mt-0.5">Transparent policy</Text>
-                          </View>
-                        </View>
-
-                        <View className="flex-1 bg-white p-2.5 rounded-xl flex-row items-center gap-2.5">
-                          <View className="w-7 h-7 rounded-lg bg-purple-50 items-center justify-center">
-                            <Feather name="lock" size={13} color="#7C3AED" />
-                          </View>
-                          <View className="flex-1">
-                            <Text className="text-zinc-900 text-xs font-bold leading-tight">Secure & Private</Text>
-                            <Text className="text-zinc-500 text-[10px] font-normal leading-tight mt-0.5">Safety guaranteed</Text>
-                          </View>
-                        </View>
-                      </View>
-                    </View>
-                  </View>
-
-                  {/* Confirm Booking Primary Action */}
-                  <Pressable
-                    onPress={handleConfirmBooking}
-                    disabled={isConfirming}
-                    className="w-full bg-[#E11D48] items-center justify-center flex-row gap-2 mt-4"
-                    style={{
-                      height: 56,
-                      borderRadius: 16,
-                      ...softShadow({ color: '#E11D48', opacity: 0.15, radius: 8, offsetY: 4 }),
-                    }}
-                  >
-                    {isConfirming ? (
-                      <Loading size="small" color="white" />
-                    ) : (
-                      <>
-                        <Text className="text-white text-base font-bold">Confirm Booking</Text>
-                        <Feather name="chevron-right" size={18} color="white" />
-                      </>
-                    )}
-                  </Pressable>
-
-                  {/* Secure booking guarantee lock label */}
-                  <View className="flex-row items-center justify-center gap-1.5 mt-1.5">
-                    <Feather name="lock" size={13} color="#9CA3AF" />
-                    <Text className="text-[#9CA3AF] text-xs font-medium">Your booking is 100% secure</Text>
-                  </View>
-                </View>
+                <BookingReviewStep
+                  reservationTimeLeft={reservationTimeLeft}
+                  triggerTransition={triggerTransition}
+                  getWorkoutImage={getWorkoutImage}
+                  selectedExperience={selectedExperience}
+                  getFormattedDateLabel={getFormattedDateLabel}
+                  selectedTime={selectedTime}
+                  trainerPref={trainerPref}
+                  addresses={addresses}
+                  selectedAddressId={selectedAddressId}
+                  workoutFrequency={workoutFrequency}
+                  injuriesOrPain={injuriesOrPain}
+                  healthConditions={healthConditions}
+                  doctorAdvice={doctorAdvice}
+                  safetyNotes={safetyNotes}
+                  showHealthDetailsModal={showHealthDetailsModal}
+                  setShowHealthDetailsModal={setShowHealthDetailsModal}
+                  trainerNote={trainerNote}
+                  setTrainerNote={setTrainerNote}
+                  handleChipPress={handleChipPress}
+                  noteInputRef={noteInputRef}
+                  onOpenLegalCenter={() => router.push("/legal-center")}
+                  handleConfirmBooking={handleConfirmBooking}
+                  isConfirming={isConfirming}
+                />
               )}
-
-              {/* Health & Safety Details Modal */}
-              <NativeSheet visible={showHealthDetailsModal} onClose={() => setShowHealthDetailsModal(false)} fullHeight>
-                  <View className="w-full p-6 pb-6">
-                    {/* Modal Header */}
-                    <View className="flex-row items-center justify-between pb-4 border-b border-zinc-100">
-                      <View className="flex-row items-center gap-2">
-                        <View className="w-8 h-8 rounded-full bg-rose-50 items-center justify-center">
-                          <Feather name="heart" size={15} color="#E11D48" />
-                        </View>
-                        <Text className="text-zinc-950 text-base font-black tracking-tight">
-                          Health & Safety Details
-                        </Text>
-                      </View>
-                      <Pressable
-                        onPress={() => setShowHealthDetailsModal(false)}
-                        className="w-8 h-8 rounded-full bg-zinc-100 items-center justify-center"
-                      >
-                        <Feather name="x" size={16} color="#71717A" />
-                      </Pressable>
-                    </View>
-
-                    {/* Modal Content */}
-                    <ScrollView showsVerticalScrollIndicator={false} className="mt-4 gap-4">
-                      <View className="bg-zinc-50 p-4 rounded-2xl gap-1">
-                        <Text className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider">
-                          1. Workout Frequency
-                        </Text>
-                        <Text className="text-zinc-900 text-xs font-semibold">
-                          {workoutFrequency}
-                        </Text>
-                      </View>
-
-                      <View className="bg-zinc-50 p-4 rounded-2xl gap-1">
-                        <Text className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider">
-                          2. Current Injuries or Pain
-                        </Text>
-                        <Text className="text-zinc-900 text-xs font-semibold">
-                          {injuriesOrPain.join(', ')}
-                        </Text>
-                      </View>
-
-                      <View className="bg-zinc-50 p-4 rounded-2xl gap-1">
-                        <Text className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider">
-                          3. Health Conditions
-                        </Text>
-                        <Text className="text-zinc-900 text-xs font-semibold">
-                          {healthConditions.join(', ')}
-                        </Text>
-                      </View>
-
-                      <View className="bg-zinc-50 p-4 rounded-2xl gap-1">
-                        <Text className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider">
-                          4. Doctor Advised Restrictions
-                        </Text>
-                        <Text className="text-zinc-900 text-xs font-semibold">
-                          {doctorAdvice}
-                        </Text>
-                      </View>
-
-                      {safetyNotes.trim() ? (
-                        <View className="bg-zinc-50 p-4 rounded-2xl gap-1">
-                          <Text className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider">
-                            5. Additional Safety Note
-                          </Text>
-                          <Text className="text-zinc-900 text-xs font-semibold">
-                            {safetyNotes}
-                          </Text>
-                        </View>
-                      ) : null}
-
-                      <Pressable
-                        onPress={() => {
-                          setShowHealthDetailsModal(false);
-                          triggerTransition(5);
-                        }}
-                        className="py-3 rounded-2xl bg-zinc-100 items-center justify-center mt-2"
-                      >
-                        <Text className="text-zinc-800 text-xs font-bold">
-                          Edit Safety Details
-                        </Text>
-                      </Pressable>
-                    </ScrollView>
-                  </View>
-              </NativeSheet>
 
               {/* STEP 7: SUCCESS EXPERIENCE */}
               {step === 7 && (
@@ -4985,19 +2484,13 @@ export default function BookingScreen() {
         <Animated.View 
           pointerEvents={isContinueVisible ? 'box-none' : 'none'}
           className="absolute left-0 right-0 items-center justify-center"
-          style={{
-            bottom: Math.max(insets.bottom + 12, Platform.OS === 'android' ? 28 : 20),
-            zIndex: 40,
-            opacity: continueButtonAnim,
-            transform: [
-              {
-                translateY: continueButtonAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [50, 0],
-                }),
-              },
-            ],
-          }}
+          style={[
+            {
+              bottom: Math.max(insets.bottom + 12, Platform.OS === 'android' ? 28 : 20),
+              zIndex: 40,
+            },
+            continueButtonAnimatedStyle,
+          ]}
         >
           <Pressable
             onPress={handleNext}
@@ -5134,65 +2627,3 @@ export default function BookingScreen() {
   );
 }
 
-const expCardStyles = StyleSheet.create({
-  card: {
-    padding: 16,
-  },
-  cardSelected: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0F172A',
-  },
-  cardUnselected: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#F1F5F9',
-  },
-  titleSelected: {
-    color: '#FFFFFF',
-  },
-  titleUnselected: {
-    color: '#0F172A',
-  },
-  badgeSelected: {
-    backgroundColor: 'rgba(225, 29, 72, 0.2)',
-    borderColor: 'rgba(225, 29, 72, 0.4)',
-  },
-  badgeUnselected: {
-    backgroundColor: '#FFF1F2',
-    borderColor: '#FFE4E6',
-  },
-  badgeTextSelected: {
-    color: '#FB7185',
-  },
-  badgeTextUnselected: {
-    color: '#E11D48',
-  },
-  descSelected: {
-    color: '#94A3B8',
-  },
-  descUnselected: {
-    color: '#64748B',
-  },
-});
-
-const prefCardStyles = StyleSheet.create({
-  cardSelected: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0F172A',
-  },
-  cardUnselected: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#F1F5F9',
-  },
-  labelSelected: {
-    color: '#FFFFFF',
-  },
-  labelUnselected: {
-    color: '#0F172A',
-  },
-  descSelected: {
-    color: '#94A3B8',
-  },
-  descUnselected: {
-    color: '#64748B',
-  },
-});
