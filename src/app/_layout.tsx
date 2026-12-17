@@ -38,71 +38,14 @@ export default function RootLayout() {
   useEngagementNudges();
 
   useEffect(() => {
-    // Hide splash screen immediately since we handle the premium splash layout in index.tsx
+    // Fonts are natively embedded via expo-font plugin in app.json
+    import('../utils/configureFonts')
+      .then(({ configureGlobalInterFont }) => configureGlobalInterFont())
+      .catch(() => {});
     SplashScreen.hideAsync();
 
     // Initialize Meta SDK & request iOS ATT permission
     initMetaTracking();
-
-    // Lazy load fonts asynchronously so startup/bundling is resilient and never blocks
-    (async () => {
-      try {
-        const [
-          {
-            Inter_300Light,
-            Inter_400Regular,
-            Inter_500Medium,
-            Inter_600SemiBold,
-            Inter_700Bold,
-            Inter_800ExtraBold,
-            Inter_900Black,
-          },
-          {
-            Outfit_400Regular,
-            Outfit_500Medium,
-            Outfit_600SemiBold,
-            Outfit_700Bold,
-            Outfit_800ExtraBold,
-          },
-          {
-            PlusJakartaSans_400Regular,
-            PlusJakartaSans_500Medium,
-            PlusJakartaSans_600SemiBold,
-            PlusJakartaSans_700Bold,
-          },
-          { configureGlobalInterFont },
-        ] = await Promise.all([
-          import('@expo-google-fonts/inter'),
-          import('@expo-google-fonts/outfit'),
-          import('@expo-google-fonts/plus-jakarta-sans'),
-          import('../utils/configureFonts'),
-        ]);
-
-        await Font.loadAsync({
-          PlaywriteCAGuides: require('../../assets/fonts/PlaywriteCAGuides-Regular.ttf'),
-          Inter_300Light,
-          Inter_400Regular,
-          Inter_500Medium,
-          Inter_600SemiBold,
-          Inter_700Bold,
-          Inter_800ExtraBold,
-          Inter_900Black,
-          Outfit_400Regular,
-          Outfit_500Medium,
-          Outfit_600SemiBold,
-          Outfit_700Bold,
-          Outfit_800ExtraBold,
-          PlusJakartaSans_400Regular,
-          PlusJakartaSans_500Medium,
-          PlusJakartaSans_600SemiBold,
-          PlusJakartaSans_700Bold,
-        });
-
-        configureGlobalInterFont();
-      } catch (e) {
-        console.warn('[Fonts] Lazy font loading fallback:', e);
-      }
-    })();
 
     let isMounted = true;
     let responseSubscription: any = null;
