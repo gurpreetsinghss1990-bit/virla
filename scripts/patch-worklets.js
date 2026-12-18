@@ -153,3 +153,22 @@ if (fs.existsSync(mapsCmakePath)) {
     fs.writeFileSync(mapsCmakePath, cmakeContent.trimEnd() + '\n' + flagLine + '\n', 'utf8');
   }
 }
+
+// Patch expo-dev-menu.podspec for Expo 59.0.1 (ensure Main subspec is registered)
+const devMenuPodspecPath = path.join(
+  __dirname,
+  '..',
+  'node_modules',
+  'expo-dev-menu',
+  'expo-dev-menu.podspec'
+);
+if (fs.existsSync(devMenuPodspecPath)) {
+  const podspecContent = fs.readFileSync(devMenuPodspecPath, 'utf8');
+  if (!podspecContent.includes("s.default_subspecs = 'Main'")) {
+    const patched = podspecContent.replace(
+      "s.name           = 'expo-dev-menu'",
+      "s.name           = 'expo-dev-menu'\n  s.default_subspecs = 'Main'"
+    );
+    fs.writeFileSync(devMenuPodspecPath, patched, 'utf8');
+  }
+}
