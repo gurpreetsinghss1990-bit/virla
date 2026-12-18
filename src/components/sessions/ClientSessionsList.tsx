@@ -1,5 +1,8 @@
-import React from 'react';
-import { View } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, RefreshControl } from 'react-native';
+import { Database } from '../../database/Database';
+import { useBookingStore } from '../../store/bookingStore';
+import { useCoachStore } from '../../store/coachStore';
 import AnimatedReanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { BookingCard } from '../BookingCard';
 import { EmptyState } from '../EmptyState';
@@ -37,6 +40,22 @@ export const ClientSessionsList = React.memo(function ClientSessionsList({
   onOpenSupport,
   onResetDateFilter,
 }: ClientSessionsListProps) {
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await Database.load();
+      useBookingStore.getState().syncFromDB();
+      useCoachStore.getState().syncFromDB();
+    } catch (err) {
+      console.warn('Pull-to-refresh failed in ClientSessionsList:', err);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshing]);
+
   return (
     <View
       style={{
@@ -55,6 +74,14 @@ export const ClientSessionsList = React.memo(function ClientSessionsList({
         alwaysBounceVertical={true}
         overScrollMode="always"
         nestedScrollEnabled={true}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor="#E11D48"
+            colors={['#E11D48']}
+          />
+        }
         style={{ flex: 1 }}
         className="flex-1"
         contentContainerStyle={{

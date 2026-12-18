@@ -4,7 +4,6 @@ import { View, Text, Pressable, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookingStore } from '../../store/bookingStore';
 import { BookingCard } from '../../components/BookingCard';
-import { SkeletonLoader } from '../../components/SkeletonLoader';
 import { useUserStore } from '../../store/userStore';
 import { Database, getCurrentServerTime, getISTDateInfo, SupportTicket } from '../../database/Database';
 import { syncAllDomainStores } from '../../store/syncAllStores';
@@ -137,7 +136,7 @@ export default function BookingsScreen() {
   const CURSOR_PAGE_SIZE = 5;
   const [currentCursor, setCurrentCursor] = useState<string | null>(null);
   const [cursorHistory, setCursorHistory] = useState<(string | null)[]>([]);
-  const [loading, setLoading] = useState(() => !Database.getIsLoaded());
+  const [loading, setLoading] = useState(false);
   // Only the "collapsed" threshold matters, so we keep a boolean instead of the raw
   // offset: the raw value re-rendered this whole screen on every scroll frame.
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
@@ -265,12 +264,14 @@ export default function BookingsScreen() {
       }
 
       setLoading(true);
+      const safetyTimer = setTimeout(() => setLoading(false), 5000);
       try {
         await Database.load();
         syncAllDomainStores();
       } catch (err) {
         console.warn('Failed to load database in bookings tab:', err);
       } finally {
+        clearTimeout(safetyTimer);
         setLoading(false);
       }
     };
@@ -662,10 +663,7 @@ export default function BookingsScreen() {
   if (role === 'trainer') {
     return (
       <View style={{ flex: 1, backgroundColor: '#FCF5F5' }}>
-        {loading ? (
-          <SkeletonLoader layout="bookings" />
-        ) : (
-          <View style={{ flex: 1, backgroundColor: '#FCF5F5' }}>
+        <View style={{ flex: 1, backgroundColor: '#FCF5F5' }}>
             {/* Scrollable Content flowing underneath floating compact header */}
             <AnimatedReanimated.ScrollView 
               showsVerticalScrollIndicator={false}
@@ -1474,7 +1472,6 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
             </View>
           </View>
           </View>
-        )}
 
         {/* Semi-transparent white status bar strip for smooth frosted glass / translucent edge-to-edge feel */}
         <View
