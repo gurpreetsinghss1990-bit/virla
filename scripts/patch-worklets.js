@@ -133,3 +133,23 @@ for (const filePath of cssInteropComponentFiles) {
     }
   }
 }
+
+// Patch react-native-maps CMakeLists.txt for RN 0.89+ (-Werror,-Wdeprecated-declarations on invokeJavaMethod)
+const mapsCmakePath = path.join(
+  __dirname,
+  '..',
+  'node_modules',
+  'react-native-maps',
+  'android',
+  'src',
+  'main',
+  'jni',
+  'CMakeLists.txt'
+);
+if (fs.existsSync(mapsCmakePath)) {
+  const cmakeContent = fs.readFileSync(mapsCmakePath, 'utf8');
+  const flagLine = 'target_compile_options(react_codegen_RNMapsSpecs PRIVATE -Wno-deprecated-declarations)';
+  if (!cmakeContent.includes(flagLine)) {
+    fs.writeFileSync(mapsCmakePath, cmakeContent.trimEnd() + '\n' + flagLine + '\n', 'utf8');
+  }
+}
