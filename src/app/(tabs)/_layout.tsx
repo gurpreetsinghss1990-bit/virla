@@ -49,7 +49,7 @@ export default function TabsLayout() {
       tabBar={(props) => <BottomNavigation {...props} />}
       screenOptions={{
         headerShown: false,
-        animation: 'fade',
+        animation: 'none',
         transitionSpec: {
           animation: 'timing',
           config: {

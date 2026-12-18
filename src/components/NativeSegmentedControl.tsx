@@ -129,6 +129,7 @@ export function NativeSegmentedControl<T extends string>({
             bottom: 4,
             backgroundColor: '#0D0F17',
             borderRadius: 9999,
+            zIndex: 1,
             ...softShadow({ color: '#0D0F17', opacity: 0.28, radius: 6, offsetY: 2 }),
           },
           animatedIndicatorStyle,
@@ -156,7 +157,7 @@ export function NativeSegmentedControl<T extends string>({
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              zIndex: 2,
+              zIndex: 10,
             }}
           >
             {isActive && <AnimatedCheckmark key={`check-${r}-${activeKey}`} />}
