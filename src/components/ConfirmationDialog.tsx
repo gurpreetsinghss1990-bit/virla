@@ -1,6 +1,6 @@
 import { Loading } from './Loading';
 import React from 'react';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { NativeSheet } from './NativeSheet';
 

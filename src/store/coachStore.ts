@@ -1,7 +1,7 @@
 
 
 import { create } from 'zustand';
-import { Coach, TrainerEarning, ScheduleSlot, AvailabilityOverride, TrainerWorkoutAssignment } from '../types';
+import { Coach, TrainerEarning, AvailabilityOverride, TrainerWorkoutAssignment } from '../types';
 import { Alert } from 'react-native';
 import { Database } from '../database/Database';
 import { normalizeDate, canonicalizeTimeRange } from '../utils/date';

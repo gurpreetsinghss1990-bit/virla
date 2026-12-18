@@ -1,4 +1,3 @@
-import React from 'react';
 import { Text as RNText, StyleSheet, TextProps, TextStyle } from 'react-native';
 
 // Cache of weight-to-font mapping for Inter

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, Pressable, LayoutAnimation, Platform } from 'react-native';
+import { useState } from 'react';
+import { View, Text, ScrollView, Pressable, LayoutAnimation } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Workout } from '../types';
 import { Ionicons } from '@expo/vector-icons';

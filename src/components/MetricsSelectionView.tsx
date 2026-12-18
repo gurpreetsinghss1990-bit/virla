@@ -5,7 +5,6 @@ import {
   ScrollView,
   Animated,
   Vibration,
-  Platform,
   Pressable,
   Image,
 } from 'react-native';

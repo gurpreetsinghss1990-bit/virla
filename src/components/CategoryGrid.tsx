@@ -1,4 +1,3 @@
-import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { useWorkoutStore } from '../store/workoutStore';
 import { WorkoutCard } from './WorkoutCard';

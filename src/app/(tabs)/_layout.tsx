@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { BackHandler } from 'react-native';
 import { Tabs, useRouter, useSegments } from 'expo-router';
 import { BottomNavigation } from '@/components/BottomNavigation';

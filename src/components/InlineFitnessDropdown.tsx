@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Reanimated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
-import { Feather, Ionicons } from '@expo/vector-icons';
 
 interface InlineFitnessDropdownProps {
   value: string;

@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Coach } from '../types';
 import { AvatarImage } from './AvatarImage';

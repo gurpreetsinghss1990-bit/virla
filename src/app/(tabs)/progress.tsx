@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, Text, Pressable, Platform, BackHandler } from 'react-native';
-import Animated, {
+import { useState, useEffect, useMemo } from 'react';
+import { View, Text, Platform, BackHandler } from 'react-native';
+import {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
-  Easing
+  Easing,
 } from 'react-native-reanimated';
 import AnimatedReanimated from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
@@ -21,7 +21,6 @@ import { NativeSegmentedRangeControl } from '../../components/NativeSegmentedRan
 import { TrainerPerformanceView } from '../../components/TrainerPerformanceView';
 import { ClientProgressView } from '../../components/ClientProgressView';
 
-import { softShadow } from '../../utils/shadows';
 let useMaterialColorsSafe: any = null;
 if (Platform.OS === 'android') {
   try {

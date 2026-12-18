@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Feather, Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { softShadow } from '../../../utils/shadows';
 
 interface WalletOverviewTabProps {

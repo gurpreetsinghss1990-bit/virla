@@ -1,6 +1,6 @@
 import { Loading } from '../../components/Loading';
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View, Text, Pressable, TextInput, Alert, Linking, Share, Platform, ScrollView } from 'react-native';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { View, Text, Pressable, TextInput, Alert, Linking, Share, ScrollView } from 'react-native';
 import Animated, { useSharedValue, useAnimatedScrollHandler, useAnimatedStyle, interpolate, Extrapolation, runOnJS } from 'react-native-reanimated';
 import { InteractionManager } from '../../utils/interactionManager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -14,7 +14,6 @@ import { Database } from '../../database/Database';
 import { syncAllDomainStores } from '../../store/syncAllStores';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient, Stop, Rect, Path } from 'react-native-svg';
-import { ScreenHeader } from '../../components/ScreenHeader';
 import { formatToDDMMYYYY } from '../../utils/date';
 import { supabase } from '../../database/supabaseClient';
 import { t } from '../../utils/i18n';

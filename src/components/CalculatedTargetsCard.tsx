@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
-import { View, Text, Pressable, Vibration, Image } from 'react-native';
+import { View, Text, Pressable, Vibration } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
 import { useAIWellnessStore, AIWellnessPlan } from '../store/aiWellnessStore';
 import { useUserProfileStore } from '../store/userProfileStore';

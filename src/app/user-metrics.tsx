@@ -4,16 +4,7 @@ import { View, Text, TextInput, Pressable, ScrollView, Animated, Vibration, Plat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
-import Svg, {
-  Path,
-  Circle,
-  Defs,
-  LinearGradient,
-  Stop,
-  Rect,
-} from 'react-native-svg';
-import { Ionicons, Feather } from '@expo/vector-icons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Feather } from '@expo/vector-icons';
 import { useUserStore } from '../store/userStore';
 import { Database } from '../database/Database';
 import { supabase } from '../database/supabaseClient';

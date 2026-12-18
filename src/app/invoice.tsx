@@ -1,9 +1,7 @@
-import React from 'react';
-import { View, Text, Pressable, ScrollView, Alert, Platform } from 'react-native';
+import { View, Text, Pressable, ScrollView, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useWalletStore } from '../store/walletStore';
-import { Ionicons, Feather } from '@expo/vector-icons';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { NativeDivider } from '../components/NativeDivider';
 import { formatToDDMMYYYY } from '../utils/date';

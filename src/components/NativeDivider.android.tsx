@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import { Host, HorizontalDivider, VerticalDivider } from '@expo/ui/jetpack-compose';
 import { fillMaxWidth, fillMaxHeight } from '@expo/ui/jetpack-compose/modifiers';
 import type { NativeDividerProps } from './nativeDividerShared';

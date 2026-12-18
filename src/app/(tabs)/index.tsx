@@ -1,25 +1,21 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { Image as ExpoImage } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { Alert, Image, Platform, Text, Pressable, View, StyleSheet, AppState, AppStateStatus, Vibration, Linking } from 'react-native';
-import Svg, { Rect, Defs, LinearGradient, Stop, Circle, Path } from 'react-native-svg';
+import { Alert, Image, Text, Pressable, View, AppState, AppStateStatus, Vibration } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import ReanimatedAnimated, { 
-  useAnimatedScrollHandler, 
+import ReanimatedAnimated, {
+  useAnimatedScrollHandler,
   useSharedValue,
   useAnimatedStyle,
   useAnimatedProps,
   createAnimatedComponent,
   withTiming,
-  withSpring,
-  Easing
+  Easing,
 } from 'react-native-reanimated';
 
 const AnimatedCircle = createAnimatedComponent(Circle);
-import { ProgressRing } from '../../components/ProgressRing';
-import { LuxuryCard } from '../../components/LuxuryCard';
 import { useBookingStore } from '../../store/bookingStore';
 import { useCoachStore, generateMonthlySlots } from '../../store/coachStore';
 import { useMembershipStore } from '../../store/membershipStore';
@@ -39,9 +35,7 @@ import { supabase } from '../../database/supabaseClient';
 import { SkeletonLoader } from '../../components/SkeletonLoader';
 import { ClientHomeView } from '../../components/ClientHomeView';
 import { ClientLiveUpdateBanner } from '../../components/home/ClientLiveUpdateBanner';
-import { NativeProgressBar } from '../../components/NativeProgressBar';
 import { NativeDivider } from '../../components/NativeDivider';
-import { NativeOverviewCard } from '../../components/NativeOverviewCard';
 import { NativeAlertDialog } from '../../components/NativeAlertDialog';
 import { resolveAvatarSource } from '../../components/AvatarImage';
 import { useAIWellnessStore } from '../../store/aiWellnessStore';
@@ -50,8 +44,6 @@ import { locationTrackerService } from '../../services/LocationTrackerService';
 import { Booking } from '../../types';
 import { normalizeDate, canonicalizeTimeRange, getBookingISTDateRange, getDisplayWorkoutTitle, formatToDDMMYYYY } from '../../utils/date';
 import { AvatarImage } from '../../components/AvatarImage';
-import { CoachVideoAvatar } from '../../components/CoachVideoAvatar';
-import { BackgroundVideoLoop } from '../../components/BackgroundVideoLoop';
 import { BUNNY_CDN_ASSETS } from '../../services/bunnyCdnService';
 
 import { softShadow } from '../../utils/shadows';

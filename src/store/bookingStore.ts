@@ -5,7 +5,6 @@ import { useNotificationStore } from './notificationStore';
 import { useWalletStore } from './walletStore';
 import { useUserProfileStore } from './userProfileStore';
 import { Database } from '../database/Database';
-import { AssignmentEngine } from '../services/AssignmentEngine';
 import { broadcastBookingUpdate } from '../utils/realtime';
 
 interface BookingState {

@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, Text, Pressable, Alert } from 'react-native';
 import { Booking } from '../types';
 import { useBookingStore } from '../store/bookingStore';

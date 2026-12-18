@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, Alert, Animated, KeyboardAvoidingView, Platform, Keyboard, Share, Linking } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform, Keyboard, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useBookingStore } from '../store/bookingStore';
 import { AvatarImage } from '../components/AvatarImage';
 import { useNotificationStore } from '../store/notificationStore';
 import { useWalletStore } from '../store/walletStore';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { requestForegroundLocationWithDisclosure } from '../utils/locationDisclosure';
-import { ScreenHeader, ConfirmationDialog } from '../components';
+import { ConfirmationDialog } from '../components';
 
 import { Database } from '../database/Database';
 import { useUserStore } from '../store/userStore';

@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 
 /**
  * Public BunnyCDN pull zone URL for Virla static assets.

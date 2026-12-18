@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { View, Text as RNText, TouchableOpacity, LayoutChangeEvent } from 'react-native';
 import Animated, {
   useSharedValue,

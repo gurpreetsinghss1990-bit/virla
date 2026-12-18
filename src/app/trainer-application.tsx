@@ -1,11 +1,11 @@
 import { NativeSwitch } from '../components/NativeSwitch';
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, TextInput, Pressable, Alert, StyleSheet, Platform, KeyboardAvoidingView, NativeModules } from 'react-native';
+import { View, Text, ScrollView, TextInput, Pressable, StyleSheet, Platform, KeyboardAvoidingView, NativeModules } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { Database, TrainerApplication } from '../database/Database';
+import { Database } from '../database/Database';
 import { LuxuryCard } from '../components/LuxuryCard';
 import { NativeAlertDialog } from '../components/NativeAlertDialog';
 import { useUserProfileStore } from '../store/userProfileStore';
@@ -15,7 +15,6 @@ import { PARTNER_TERMS_SECTIONS, PARTNER_TERMS_DOCUMENT_INFO } from '../constant
 import { PARTNER_EARNINGS_SECTIONS, PARTNER_EARNINGS_DOCUMENT_INFO, PARTNER_EARNINGS_IMPORTANT_NOTICE } from '../constants/partnerEarnings';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
 import { File } from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { assertUploadableFile } from '../utils/fileType';

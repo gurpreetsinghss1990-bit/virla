@@ -1,5 +1,5 @@
 import { Loading } from '../../components/Loading';
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
 
 interface SecondaryButtonProps {

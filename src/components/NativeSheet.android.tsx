@@ -1,4 +1,3 @@
-import React from 'react';
 import { StyleSheet, View, useColorScheme } from 'react-native';
 import { Host, ModalBottomSheet, RNHostView } from '@expo/ui/jetpack-compose';
 import { fillMaxWidth } from '@expo/ui/jetpack-compose/modifiers';

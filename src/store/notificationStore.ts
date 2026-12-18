@@ -1,9 +1,9 @@
 import { create } from 'zustand';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import { NotificationItem } from '../types';
 import { Database } from '../database/Database';
 import { useToastStore } from './toastStore';
-import { PushNotificationService, NOTIFICATION_CHANNELS } from '../services/PushNotificationService';
+import { PushNotificationService } from '../services/PushNotificationService';
 
 interface NotificationState {
   notifications: NotificationItem[];

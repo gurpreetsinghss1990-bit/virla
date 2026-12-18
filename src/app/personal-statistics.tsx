@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { useUserProfileStore } from '../store/userProfileStore';
 import { useWalletStore } from '../store/walletStore';

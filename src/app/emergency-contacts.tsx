@@ -1,10 +1,10 @@
 import { NativeSwitch } from '../components/NativeSwitch';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View, Text, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useUserProfileStore, EmergencyContact } from '../store/userProfileStore';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { NativeDivider } from '../components/NativeDivider';
 import { digitsOnly, isValidPhone } from '../utils/inputSafety';

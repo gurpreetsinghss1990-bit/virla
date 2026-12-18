@@ -15,7 +15,6 @@ import { InteractionManager } from '../../utils/interactionManager';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Svg, { Path, Defs, LinearGradient, RadialGradient, Stop, Rect } from 'react-native-svg';
 import { useUserStore } from '../../store/userStore';
 import { useMembershipStore } from '../../store/membershipStore';
@@ -33,7 +32,7 @@ import { formatToDDMMYYYY } from '../../utils/date';
 import { Image as ExpoImage } from 'expo-image';
 import { resolveAvatarSource } from '../../components/AvatarImage';
 import { uploadAvatarToStorage } from '../../utils/uploadAvatar';
-import { digitsOnly, cleanEmail, cleanIfsc, cleanUpi, isValidPhone, isValidEmail, isValidIfsc, isValidUpi } from '../../utils/inputSafety';
+import { digitsOnly, cleanEmail, cleanIfsc, cleanUpi, isValidEmail, isValidIfsc, isValidUpi } from '../../utils/inputSafety';
 
 const ALL_FITNESS_GOALS = [
   'Weight Loss',

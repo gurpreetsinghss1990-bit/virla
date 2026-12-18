@@ -1,24 +1,21 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { Loading } from '../components/Loading';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, Alert, Modal, KeyboardAvoidingView, Platform, Share, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform, Share } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
   withTiming,
   withRepeat,
   withSequence,
   interpolate,
   cancelAnimation,
 } from 'react-native-reanimated';
-import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useBookingStore } from '../store/bookingStore';
 import { useMembershipStore } from '../store/membershipStore';
-import { calculateDistanceKm, trainerServiceRadiusKm, fetchGooglePlacesAutocomplete, fetchGooglePlaceDetails, isValidServiceCoord, reverseGeocodeCoords, AutocompleteSuggestion, getCurrentLocationCoords, searchNearbyPlaces } from '../utils/distance';
+import { calculateDistanceKm, trainerServiceRadiusKm, fetchGooglePlacesAutocomplete, fetchGooglePlaceDetails, isValidServiceCoord, reverseGeocodeCoords, AutocompleteSuggestion, searchNearbyPlaces } from '../utils/distance';
 import { normalizeDate, canonicalizeTimeRange, formatToDDMMYYYY } from '../utils/date';
 import * as Location from 'expo-location';
 import { requestForegroundLocationWithDisclosure, showNativeAlert } from '../utils/locationDisclosure';
@@ -27,15 +24,13 @@ import { useCoachStore, generateMonthlySlots } from '../store/coachStore';
 import { isAreaServedByAnyTrainer } from '../utils/serviceArea';
 import { useNotificationStore } from '../store/notificationStore';
 import { useUserStore } from '../store/userStore';
-import { EmptyState, ApplePayConfirmation, BookingSuccessAnimation } from '../components';
+import { BookingSuccessAnimation } from '../components';
 import { Ionicons, Feather } from '@expo/vector-icons';
-import MapView, { Marker, PROVIDER_DEFAULT, PROVIDER_GOOGLE } from 'react-native-maps';
-import Svg, { Circle, Line, Defs, LinearGradient, Stop, Rect, Path } from 'react-native-svg';
+import MapView from 'react-native-maps';
+import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import { AssignmentEngine } from '../services/AssignmentEngine';
 import { Database, getCurrentServerTime, getISTDateInfo } from '../database/Database';
-import { WORKOUT_CATEGORY_MAPPING, getCategoryFromTitle } from '../config/WorkoutMapping';
-import { AvatarImage } from '../components/AvatarImage';
-import { NativeSheet } from '../components/NativeSheet';
+import { WORKOUT_CATEGORY_MAPPING } from '../config/WorkoutMapping';
 
 import { softShadow } from '../utils/shadows';
 import { BookingExperienceStep, EXPERIENCES, Experience } from '../components/booking/BookingExperienceStep';
