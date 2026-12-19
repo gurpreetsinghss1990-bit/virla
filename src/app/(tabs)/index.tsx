@@ -45,7 +45,6 @@ import { Booking } from '../../types';
 import { normalizeDate, canonicalizeTimeRange, getBookingISTDateRange, getDisplayWorkoutTitle, formatToDDMMYYYY } from '../../utils/date';
 import { AvatarImage } from '../../components/AvatarImage';
 import { BUNNY_CDN_ASSETS } from '../../services/bunnyCdnService';
-
 import { softShadow } from '../../utils/shadows';
 // Bundled local assets: required once at module load so the reference is stable
 // and a wrong path fails the build instead of leaving a blank frame at runtime.
