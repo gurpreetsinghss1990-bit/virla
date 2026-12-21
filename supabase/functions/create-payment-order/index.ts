@@ -208,15 +208,18 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 1st-booking 50% offer on SINGLE SESSION: claimed atomically server-side,
-    // so the amount charged always matches the price the app showed.
+    // 1st-booking 50% offer on SINGLE SESSION: eligibility is only read here.
+    // The flag is consumed inside fulfill_payment_order once the payment
+    // succeeds, so cancelled or retried checkouts keep the offer price.
     if (planId === 'plan-ind-1') {
-      const { data: claimed, error: claimError } = await supabase.rpc('claim_first_session_discount', {
-        p_user_id: userId,
-      });
-      if (claimError) {
-        console.warn('[create-payment-order] Discount check failed, charging full price:', claimError.message);
-      } else if (claimed === true) {
+      const { data: profile, error: profileError } = await supabase
+        .from('user_profiles')
+        .select('first_session_discount_used')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (profileError) {
+        console.warn('[create-payment-order] Discount check failed, charging full price:', profileError.message);
+      } else if (profile?.first_session_discount_used !== true) {
         plan = { ...plan, amountVal: '749.00', gstVal: '37.00', totalPrice: '786.00' };
         console.log('[create-payment-order] 1st-booking 50% offer applied');
       }
