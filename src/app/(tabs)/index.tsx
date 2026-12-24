@@ -2,7 +2,8 @@
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { Alert, Image, Text, Pressable, View, AppState, AppStateStatus, Vibration } from 'react-native';
+import { Alert, Image, Pressable, View, AppState, AppStateStatus, Vibration } from 'react-native';
+import { Text } from '../../components/TrainerText';
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ReanimatedAnimated, {

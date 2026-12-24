@@ -10,7 +10,8 @@ import { FitnessGoalsModal } from '../../components/FitnessGoalsModal';
 import { NativeAlertDialog } from '../../components/NativeAlertDialog';
 import { NativeSingleChoiceDialog } from '../../components/NativeSingleChoiceDialog';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View, Text, TextInput, Alert, Platform, KeyboardAvoidingView, BackHandler, Pressable, StyleSheet } from 'react-native';
+import { View, TextInput, Alert, Platform, KeyboardAvoidingView, BackHandler, Pressable, StyleSheet } from 'react-native';
+import { Text } from '../../components/TrainerText';
 import { InteractionManager } from '../../utils/interactionManager';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -845,8 +846,8 @@ export default function ProfileScreen() {
               overScrollMode="never"
               scrollEventThrottle={16}
               decelerationRate={0.96}
-              bounces={true}
-              alwaysBounceVertical={true}
+              bounces={false}
+              alwaysBounceVertical={false}
               onScroll={(e) => {
                 const collapsed = e.nativeEvent.contentOffset.y > 60;
                 if (collapsed !== isHeaderCollapsed) setIsHeaderCollapsed(collapsed);

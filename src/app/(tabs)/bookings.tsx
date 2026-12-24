@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useDeferredValue } from 'react';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Pressable, Platform } from 'react-native';
+import { Text } from '../../components/TrainerText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookingStore } from '../../store/bookingStore';
 import { BookingCard } from '../../components/BookingCard';
@@ -10,7 +11,7 @@ import { syncAllDomainStores } from '../../store/syncAllStores';
 import { useCoachStore, generateMonthlySlots } from '../../store/coachStore';
 import { normalizeDate, canonicalizeTimeRange, formatToDDMMYYYY, getBookingISTDateRange } from '../../utils/date';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import AnimatedReanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import AnimatedReanimated, { FadeIn, FadeOut, Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { Booking } from '../../types';
 import { RaiseSupportTicketModal } from '../../components/RaiseSupportTicketModal';
 import { SupportChatModal } from '../../components/SupportChatModal';
@@ -206,7 +207,18 @@ export default function BookingsScreen() {
     return getISTDateInfo(t).day;
   });
   const [trainerTab, setTrainerTab] = useState<TrainerTabType>('today');
+  const deferredTrainerTab = useDeferredValue(trainerTab);
   const [isSlotsExpanded, setIsSlotsExpanded] = useState(false);
+
+  const trainerScrollY = useSharedValue(0);
+  const trainerScrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      trainerScrollY.value = event.contentOffset.y;
+    },
+  });
+  const trainerHeaderBgStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(trainerScrollY.value, [0, 32], [0, 1], Extrapolation.CLAMP),
+  }));
 
   const { 
     coaches,
@@ -672,6 +684,8 @@ export default function BookingsScreen() {
               alwaysBounceVertical={true}
               overScrollMode="always"
               nestedScrollEnabled={true}
+              onScroll={trainerScrollHandler}
+              scrollEventThrottle={16}
               className="flex-1 bg-[#FCF5F5]"
               contentContainerStyle={{
                 paddingHorizontal: 24,
@@ -691,13 +705,17 @@ export default function BookingsScreen() {
               }}>
               <View style={{
                 flexDirection: "row",
+                flexWrap: "wrap",
                 justifyContent: "space-between",
                 alignItems: "center",
+                rowGap: 8,
+                columnGap: 8,
                 borderBottomWidth: 1,
                 borderBottomColor: "#F4F4F5",
                 paddingBottom: 12,
               }}>
-                <Text style={{
+                <Text numberOfLines={1} style={{
+                  flexShrink: 1,
                   color: "#18181B",
                   fontSize: 12,
                   fontWeight: "900",
@@ -706,55 +724,58 @@ export default function BookingsScreen() {
                 }}>
                   Availability Calendar
                 </Text>
-                
+
                 {/* Month Navigation Control */}
                 <View style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 16,
+                  flexShrink: 0,
+                  gap: 6,
                   backgroundColor: "#09090B",
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
+                  paddingHorizontal: 8,
+                  paddingVertical: 4,
                   borderRadius: 9999,
+                  maxWidth: "100%",
                 }}>
-                  <Pressable 
-                    onPress={handlePrevMonth} 
+                  <Pressable
+                    onPress={handlePrevMonth}
                     disabled={!prevMonthAvailable}
                     style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 12,
+                      width: 20,
+                      height: 20,
+                      borderRadius: 10,
                       alignItems: "center",
                       justifyContent: "center",
                       backgroundColor: "#27272A",
                       opacity: !prevMonthAvailable ? 0.3 : 1,
                     }}
                   >
-                    <Feather name="chevron-left" size={12} color="#FFFFFF" />
+                    <Feather name="chevron-left" size={11} color="#FFFFFF" />
                   </Pressable>
-                  <Text style={{
+                  <Text numberOfLines={1} style={{
+                    flexShrink: 1,
                     color: "#FFFFFF",
-                    fontSize: 10,
+                    fontSize: 9.5,
                     fontWeight: "900",
                     textTransform: "uppercase",
-                    letterSpacing: 0.5,
+                    letterSpacing: 0.2,
                   }}>
                     {monthsNames[selectedMonth]} {selectedYear}
                   </Text>
-                  <Pressable 
-                    onPress={handleNextMonth} 
+                  <Pressable
+                    onPress={handleNextMonth}
                     disabled={!nextMonthAvailable}
                     style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 12,
+                      width: 20,
+                      height: 20,
+                      borderRadius: 10,
                       alignItems: "center",
                       justifyContent: "center",
                       backgroundColor: "#27272A",
                       opacity: !nextMonthAvailable ? 0.3 : 1,
                     }}
                   >
-                    <Feather name="chevron-right" size={12} color="#FFFFFF" />
+                    <Feather name="chevron-right" size={11} color="#FFFFFF" />
                   </Pressable>
                 </View>
               </View>
@@ -814,15 +835,18 @@ export default function BookingsScreen() {
                             className="flex-1 items-center justify-center py-1.5"
                             style={{ aspectRatio: 1 }}
                           >
-                            <View 
-                              style={{ width: 32, height: 32, borderRadius: 16 }}
-                              className={`items-center justify-center ${
-                                isSelected 
-                                  ? 'bg-zinc-950' 
-                                  : isToday 
-                                  ? 'border border-zinc-900 bg-zinc-50' 
-                                  : 'bg-transparent'
-                              }`}
+                            <View
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: 16,
+                                overflow: 'hidden',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                backgroundColor: isSelected ? '#09090B' : isToday ? '#FAFAFA' : 'transparent',
+                                borderWidth: isToday && !isSelected ? 1 : 0,
+                                borderColor: isToday && !isSelected ? '#18181B' : 'transparent',
+                              }}
                             >
                               <Text className={`text-[10px] font-black ${
                                 isSelected 
@@ -1251,12 +1275,12 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
 
             {/* List rendered by trainerTab with UI thread smooth fade animation */}
             <AnimatedReanimated.View
-              key={trainerTab}
+              key={deferredTrainerTab}
               entering={FadeIn.duration(200)}
               exiting={FadeOut.duration(100)}
             >
               {(() => {
-                if (trainerTab === 'today') {
+                if (deferredTrainerTab === 'today') {
                   const list = getFilteredSessions('today');
                   if (list.length > 0) {
                     return list.map(b => <BookingCard key={b.id} booking={b} />);
@@ -1268,7 +1292,7 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
                   );
                 }
 
-                if (trainerTab === 'tomorrow') {
+                if (deferredTrainerTab === 'tomorrow') {
                   const tomorrow = new Date(today);
                   tomorrow.setDate(today.getDate() + 1);
                   const tomorrowStr = normalizeDate(tomorrow);
@@ -1306,7 +1330,7 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
                   );
                 }
 
-                if (trainerTab === 'weekly') {
+                if (deferredTrainerTab === 'weekly') {
                   const weekdays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
                   const weeklyList = [];
                   for (let i = 0; i < 7; i++) {
@@ -1337,7 +1361,7 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
                   );
                 }
 
-                if (trainerTab === 'history') {
+                if (deferredTrainerTab === 'history') {
                   const historicalBookings = getFilteredSessions('history');
                   const historyGroups: Record<string, typeof historicalBookings> = {};
                   historicalBookings.forEach(b => {
@@ -1423,9 +1447,9 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
 
           </AnimatedReanimated.ScrollView>
 
-          {/* Floating Compact Header with integrated Back, Title & Pro Console Tag */}
+          {/* Floating Compact Header with integrated Back, Title & Trainer Console Tag */}
           <View
-            className="px-5 pb-3 bg-[#FCF5F5]/92 border-b border-zinc-200/60"
+            className="px-5 pb-3"
             style={{
               position: 'absolute',
               top: 0,
@@ -1433,9 +1457,25 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
               right: 0,
               zIndex: 30,
               paddingTop: insets.top + 6,
-              ...softShadow({ color: '#101828', opacity: 0.03, radius: 6, offsetY: 2 }),
             }}
           >
+            <AnimatedReanimated.View
+              pointerEvents="none"
+              style={[
+                {
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  backgroundColor: '#FFFFFF',
+                  borderBottomWidth: 1,
+                  borderBottomColor: '#E4E4E7',
+                  ...softShadow({ color: '#101828', opacity: 0.05, radius: 6, offsetY: 2 }),
+                },
+                trainerHeaderBgStyle,
+              ]}
+            />
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center gap-2.5 flex-1 pr-2">
                 <Pressable
@@ -1466,28 +1506,12 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
 
               <View className="px-2.5 py-1 rounded-full bg-zinc-900/5 border border-zinc-900/10">
                 <Text className="text-[#6B7280] text-[9.5px] font-black uppercase tracking-widest">
-                  PRO CONSOLE
+                  TRAINER CONSOLE
                 </Text>
               </View>
             </View>
           </View>
           </View>
-
-        {/* Semi-transparent white status bar strip for smooth frosted glass / translucent edge-to-edge feel */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: insets.top,
-            backgroundColor: 'rgba(255, 255, 255, 0.55)',
-            borderBottomWidth: 0.5,
-            borderBottomColor: 'rgba(0, 0, 0, 0.05)',
-            zIndex: 40,
-          }}
-        />
 
         {/* Native Alert Dialog for Trainer Actions */}
         <NativeAlertDialog

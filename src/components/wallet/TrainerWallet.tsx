@@ -1,6 +1,7 @@
 import { Loading } from '../../components/Loading';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View, Text, Pressable, TextInput, Alert, Linking, Share, ScrollView } from 'react-native';
+import { View, Pressable, TextInput, Alert, Linking, Share, ScrollView } from 'react-native';
+import { Text } from '../TrainerText';
 import Animated, { useSharedValue, useAnimatedScrollHandler, useAnimatedStyle, interpolate, Extrapolation, runOnJS } from 'react-native-reanimated';
 import { InteractionManager } from '../../utils/interactionManager';
 import AsyncStorage from '@react-native-async-storage/async-storage';

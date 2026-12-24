@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform, Keyboard, Linking } from 'react-native';
+import { View, Pressable, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform, Keyboard, Linking } from 'react-native';
+import { Text } from '../components/TrainerText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useBookingStore } from '../store/bookingStore';

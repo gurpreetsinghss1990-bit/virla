@@ -1,6 +1,7 @@
 import { Loading } from './Loading';
 import React, { useState } from 'react';
-import { View, Text, Pressable, Alert, ScrollView, Platform, useWindowDimensions } from 'react-native';
+import { View, Pressable, Alert, ScrollView, Platform, useWindowDimensions } from 'react-native';
+import { Text } from './TrainerText';
 import { Booking } from '../types';
 import { BookingStatusBadge } from './BookingStatusBadge';
 import { useBookingStore } from '../store/bookingStore';

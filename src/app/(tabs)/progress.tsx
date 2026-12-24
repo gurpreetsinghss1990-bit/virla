@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { View, Text, Platform, BackHandler } from 'react-native';
+import { View, Platform, BackHandler } from 'react-native';
+import { Text } from '../../components/TrainerText';
 import {
   useSharedValue,
   useAnimatedStyle,
@@ -328,12 +329,12 @@ export default function ProgressScreen() {
   const userName = userProfile.name || user?.name || (role === 'trainer' ? 'Trainer' : 'User');
 
   return (
-            <View style={{ flex: 1, backgroundColor: '#F8F9FC' }}>
-              <View className="flex-1 relative" style={{ backgroundColor: '#F8F9FC' }}>
+            <View style={{ flex: 1, backgroundColor: role === 'trainer' ? '#FCF5F5' : '#F8F9FC' }}>
+              <View className="flex-1 relative" style={{ backgroundColor: role === 'trainer' ? '#FCF5F5' : '#F8F9FC' }}>
                 {/* Sticky Top Header — flat bottom, no radius */}
                 <View
                   style={{
-                    backgroundColor: '#F8F9FC',
+                    backgroundColor: role === 'trainer' ? '#FCF5F5' : '#F8F9FC',
                     paddingTop: insets.top + 6,
                     zIndex: 40,
                   }}
@@ -378,7 +379,7 @@ export default function ProgressScreen() {
                           borderTopLeftRadius: 48,
                           borderTopRightRadius: 48,
                           overflow: 'hidden',
-                          backgroundColor: '#F8F9FC',
+                          backgroundColor: role === 'trainer' ? '#FCF5F5' : '#F8F9FC',
                         }}
                       >
                       {/* Scrollable Content: Pure UI Thread Scrolling */}

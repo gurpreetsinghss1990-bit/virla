@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './TrainerText';
 import Animated from 'react-native-reanimated';
 import { Feather } from '@expo/vector-icons';
 import { ProgressRing } from './ProgressRing';
