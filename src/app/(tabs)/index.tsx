@@ -141,24 +141,13 @@ const TOP_PERFORMING_TRAINERS = [
 
 
 function getClientGender(booking: Booking): string {
-  if (!booking?.clientId) {
-    if (typeof __DEV__ !== 'undefined' && __DEV__) {
-      console.log(`[CLIENT-GENDER-TRACE] bookingId: ${booking?.id || 'N/A'}, booking.clientId: empty, resolved profile ID: N/A, resolved profile gender: N/A, final displayed gender: Not specified`);
-    }
-    return 'Not specified';
-  }
+  if (!booking?.clientId) return 'Not specified';
   const profile = Database.getProfile(booking.clientId);
-  const rawGender = profile?.gender || 'N/A';
-  let displayGender = 'Not specified';
-  if (profile && profile.gender) {
-    const g = String(profile.gender).toLowerCase().trim();
-    if (g === 'male') displayGender = 'Male';
-    else if (g === 'female') displayGender = 'Female';
-  }
-  if (typeof __DEV__ !== 'undefined' && __DEV__) {
-    console.log(`[CLIENT-GENDER-TRACE] bookingId: ${booking.id}, booking.clientId: ${booking.clientId}, resolved profile ID: ${profile?.id || 'null'}, resolved profile gender: ${rawGender}, final displayed gender: ${displayGender}`);
-  }
-  return displayGender;
+  if (!profile?.gender) return 'Not specified';
+  const g = String(profile.gender).toLowerCase().trim();
+  if (g === 'male') return 'Male';
+  if (g === 'female') return 'Female';
+  return 'Not specified';
 }
 
 interface RequestCardProps {
@@ -186,6 +175,9 @@ function playNotificationBeep() {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(880, ctx.currentTime); // A5 note
         gain.gain.setValueAtTime(0.5, ctx.currentTime);
+        osc.onended = () => {
+          ctx.close().catch(() => {});
+        };
         osc.start();
         osc.stop(ctx.currentTime + 0.3); // play for 0.3s
       }
@@ -195,7 +187,7 @@ function playNotificationBeep() {
   }
 }
 
-export function RequestCard({ booking, onAccept, onDecline, onTimeout, onPress }: RequestCardProps) {
+export const RequestCard = React.memo(function RequestCard({ booking, onAccept, onDecline, onTimeout, onPress }: RequestCardProps) {
   const [countdownNum, setCountdownNum] = useState<1 | 2 | 3 | null>(1);
   const [timeLeft, setTimeLeft] = useState(600);
   const isTimeoutTriggeredRef = useRef(false);
@@ -269,7 +261,7 @@ export function RequestCard({ booking, onAccept, onDecline, onTimeout, onPress }
       clearInterval(timer);
       subscription.remove();
     };
-  }, [booking.id, booking.createdAt]);
+  }, [booking.id, booking.createdAt, booking.acceptanceDeadline]);
 
   const formatRemainingTime = (secs: number, num: 1 | 2 | 3 | null) => {
     if (num === null) return 'Expired';
@@ -278,8 +270,8 @@ export function RequestCard({ booking, onAccept, onDecline, onTimeout, onPress }
     return `COUNTDOWN ${num} - ${m}:${String(s).padStart(2, '0')}`;
   };
 
-  const customerId = `VIRLA-C${booking.id.slice(-6).toUpperCase()}`;
-  const customerGender = getClientGender(booking);
+  const customerId = useMemo(() => `VIRLA-C${booking.id.slice(-6).toUpperCase()}`, [booking.id]);
+  const customerGender = useMemo(() => getClientGender(booking), [booking.clientId]);
 
   return (
     <Pressable
@@ -337,7 +329,7 @@ export function RequestCard({ booking, onAccept, onDecline, onTimeout, onPress }
       </View>
     </Pressable>
   );
-}
+});
 
 interface AcknowledgementCardProps {
   booking: Booking;
@@ -345,7 +337,7 @@ interface AcknowledgementCardProps {
   onPress: (id: string) => void;
 }
 
-export function AcknowledgementCard({ booking, onAcknowledge, onPress }: AcknowledgementCardProps) {
+export const AcknowledgementCard = React.memo(function AcknowledgementCard({ booking, onAcknowledge, onPress }: AcknowledgementCardProps) {
   const customerId = `VIRLA-C${booking.id.slice(-6).toUpperCase()}`;
   const customerGender = getClientGender(booking);
 
@@ -406,7 +398,7 @@ export function AcknowledgementCard({ booking, onAcknowledge, onPress }: Acknowl
       </View>
     </Pressable>
   );
-}
+});
 
 const getWorkoutEmoji = (title: string) => {
   const t = title.toLowerCase();
@@ -433,6 +425,7 @@ export default function HomeScreen() {
   });
 
   const navThrottleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isAliveRef = useRef(true);
   const navigateSafely = useCallback((route: Href) => {
     if (isNavigatingRef.current) return;
     isNavigatingRef.current = true;
@@ -517,29 +510,9 @@ export default function HomeScreen() {
     }
   };
 
-  const executeAcceptRequest = async (id: string) => {
-    const booking = bookings.find(b => b.id === id);
-    const trainerId = booking?.trainerId || 'N/A';
-    const currentUserId = Database.getCurrentUserId() || 'N/A';
-    const currentStatus = booking?.status || 'N/A';
-
-    console.log("[TRAINER-ACCEPT-TRACE] BUTTON PRESSED: YES");
-    console.log("[TRAINER-ACCEPT-TRACE] HANDLER ENTERED: YES");
-    console.log(`[TRAINER-ACCEPT-TRACE] BOOKING ID: ${id}`);
-    console.log(`[TRAINER-ACCEPT-TRACE] TRAINER ID: ${trainerId}`);
-    console.log(`[TRAINER-ACCEPT-TRACE] AUTHENTICATED USER ID: ${currentUserId}`);
-    console.log(`[TRAINER-ACCEPT-TRACE] CURRENT BOOKING STATUS: ${currentStatus}`);
-    console.log("[TRAINER-ACCEPT-TRACE] RPC CALLED: trainer_accept_booking");
-
+  const executeAcceptRequest = useCallback(async (id: string) => {
     try {
       await acceptBooking(id);
-      console.log("[TRAINER-ACCEPT-TRACE] RPC RESULT: SUCCESS");
-      console.log("[TRAINER-ACCEPT-TRACE] NEW BOOKING STATUS: trainer_accepted");
-      console.log("[TRAINER-ACCEPT-TRACE] CLIENT REFRESH: completed");
-      console.log("[TRAINER-ACCEPT-TRACE] TRAINER REFRESH: completed");
-      console.log("[TRAINER-ACCEPT-TRACE] ADMIN STATE: synchronized");
-      console.log("[TRAINER-ACCEPT-TRACE] ---------------------------------");
-      
       setNativeAlertState({
         visible: true,
         title: 'Booking Accepted',
@@ -548,10 +521,6 @@ export default function HomeScreen() {
         onConfirm: () => setNativeAlertState(prev => ({ ...prev, visible: false })),
       });
     } catch (err) {
-      console.error("[TRAINER-ACCEPT-TRACE] RPC RESULT: ERROR");
-      console.error("[TRAINER-ACCEPT-TRACE] RPC error details:", err);
-      console.log("[TRAINER-ACCEPT-TRACE] ---------------------------------");
-      
       setNativeAlertState({
         visible: true,
         title: 'Accept Failed',
@@ -560,10 +529,9 @@ export default function HomeScreen() {
         onConfirm: () => setNativeAlertState(prev => ({ ...prev, visible: false })),
       });
     }
-  };
+  }, [acceptBooking]);
 
-  const handleAcceptRequest = (id: string) => {
-    const confirmMsg = 'Accept Booking?\n\nBy accepting this booking you agree to complete the session. Once accepted it cannot be cancelled except through VIRLA Support.';
+  const handleAcceptRequest = useCallback((id: string) => {
     setNativeAlertState({
       visible: true,
       title: 'Accept Booking?',
@@ -575,9 +543,9 @@ export default function HomeScreen() {
         executeAcceptRequest(id);
       },
     });
-  };
+  }, [executeAcceptRequest]);
 
-  const handleDeclineRequest = (id: string) => {
+  const handleDeclineRequest = useCallback((id: string) => {
     reassignTrainer(id, 'declined');
     setNativeAlertState({
       visible: true,
@@ -586,11 +554,15 @@ export default function HomeScreen() {
       confirmText: 'OK',
       onConfirm: () => setNativeAlertState(prev => ({ ...prev, visible: false })),
     });
-  };
+  }, [reassignTrainer]);
 
-  const handleTimeoutRequest = (id: string) => {
+  const handleTimeoutRequest = useCallback((id: string) => {
     reassignTrainer(id, 'timeout');
-  };
+  }, [reassignTrainer]);
+
+  const handleOpenSession = useCallback((id: string) => {
+    navigateSafely({ pathname: '/session-detail', params: { id } });
+  }, [navigateSafely]);
 
   const handleAcknowledgeRequest = async (id: string) => {
     try {
@@ -613,7 +585,10 @@ export default function HomeScreen() {
     }
   };
 
-  const currentCoach = coaches.find(c => c.id === user.id || c.name === user.name);
+  const currentCoach = useMemo(
+    () => coaches.find(c => c.id === user.id || c.name === user.name),
+    [coaches, user.id, user.name]
+  );
 
   const trainerPhotoSource = useCallback((trainerId?: string | null, snapshot?: string | null) => {
     const live = trainerId ? coaches.find(c => c.id === trainerId) : undefined;
@@ -649,6 +624,14 @@ export default function HomeScreen() {
   const trainerBookings = useMemo(() => bookings.filter(b =>
     (b.trainerId === user.id || b.trainerName === user.name || (currentCoach && b.trainerId === currentCoach.id))
   ), [bookings, user.id, user.name, currentCoach]);
+
+  const pendingAckBookings = useMemo(() => trainerBookings.filter(b =>
+    b.timelineStatus === 'trainer_accepted' && b.trainerAcknowledgement === 'pending'
+  ), [trainerBookings]);
+
+  const newRequestBookings = useMemo(() => trainerBookings.filter(b =>
+    b.timelineStatus === 'booked'
+  ), [trainerBookings]);
 
   const confirmedBookings = useMemo(() => trainerBookings.filter(b =>
     b.status === 'upcoming' && 
@@ -696,101 +679,103 @@ export default function HomeScreen() {
   const nextSessionTime = nextSession ? (nextSession.time || '').split('-')[0].trim() : '';
 
   const todayIstStr = getISTDateInfo(serverNow).dateString;
-  const todayBookings = sortedConfirmed.filter(b => {
-    const range = getBookingISTDateRange(b);
-    return getISTDateInfo(range.start).dateString === todayIstStr;
-  });
+  const tomorrowDateStr = getISTDateInfo(new Date(serverNow.getTime() + 24 * 60 * 60 * 1000)).dateString;
 
-  // Sessions the trainer had accepted that the client later cancelled (shown on trainer home, non-interactive)
-  const todayCancelledByUser = trainerBookings.filter(b => {
-    if (b.status !== 'cancelled') return false;
-    if (!b.trainerAcceptedAt && !b.autoAcceptedAt) return false;
-    const range = getBookingISTDateRange(b);
-    return getISTDateInfo(range.start).dateString === todayIstStr;
-  });
-  const todayDisplayBookings = [...todayBookings, ...todayCancelledByUser].sort(
-    (a, b) => getBookingISTDateRange(a).start.getTime() - getBookingISTDateRange(b).start.getTime()
-  );
-  
-  const todaySessionsCount = todayBookings.length;
-  const todaySessionsHours = todayBookings.reduce((sum, b) => sum + (b.durationMinutes || 60), 0) / 60;
-  const formattedTodayHours = todaySessionsHours.toFixed(1).replace('.0', '');
-
-  const tomorrowDateStr = (() => {
-    const t = new Date(serverNow.getTime() + 24 * 60 * 60 * 1000);
-    return getISTDateInfo(t).dateString;
-  })();
-
-  const tomorrowBookings = sortedConfirmed.filter(b => {
-    const range = getBookingISTDateRange(b);
-    return getISTDateInfo(range.start).dateString === tomorrowDateStr;
-  });
-
-  const getIsTomorrowScheduleEnabled = () => {
-    if (!currentCoach) return false;
-    const allTomorrowSlots = generateMonthlySlots(new Date(serverNow.getTime() + 24 * 60 * 60 * 1000).getMonth(), new Date(serverNow.getTime() + 24 * 60 * 60 * 1000).getFullYear());
-    const tomorrowSlotsData = allTomorrowSlots.find((d) => d.date === tomorrowDateStr)?.slots || [];
-    const availabilityOverrides = currentCoach.preferences?.availabilityOverrides || [];
-    const tomorrowActiveSlots = tomorrowSlotsData.filter((slot) => {
-      const override = availabilityOverrides.find((o) => 
-        normalizeDate(o.date) === tomorrowDateStr && 
-        canonicalizeTimeRange(o.time) === canonicalizeTimeRange(slot.time)
-      );
-      return override ? override.isAvailable : true; // Default to true if no override
+  const {
+    todayDisplayBookings,
+    todaySessionsCount,
+    formattedTodayHours,
+    tomorrowBookings,
+  } = useMemo(() => {
+    const todayBookings = sortedConfirmed.filter(b => {
+      const range = getBookingISTDateRange(b);
+      return getISTDateInfo(range.start).dateString === todayIstStr;
     });
-    return tomorrowActiveSlots.length > 0;
-  };
 
-  const isTomorrowScheduleEnabled = getIsTomorrowScheduleEnabled();
+    // Sessions the trainer had accepted that the client later cancelled (shown on trainer home, non-interactive)
+    const todayCancelledByUser = trainerBookings.filter(b => {
+      if (b.status !== 'cancelled') return false;
+      if (!b.trainerAcceptedAt && !b.autoAcceptedAt) return false;
+      const range = getBookingISTDateRange(b);
+      return getISTDateInfo(range.start).dateString === todayIstStr;
+    });
 
-  const getTodayAvailability = () => {
+    const displayBookings = [...todayBookings, ...todayCancelledByUser].sort(
+      (a, b) => getBookingISTDateRange(a).start.getTime() - getBookingISTDateRange(b).start.getTime()
+    );
+    const sessionsHours = todayBookings.reduce((sum, b) => sum + (b.durationMinutes || 60), 0) / 60;
+    const upcomingTomorrow = sortedConfirmed.filter(b => {
+      const range = getBookingISTDateRange(b);
+      return getISTDateInfo(range.start).dateString === tomorrowDateStr;
+    });
+
+    return {
+      todayDisplayBookings: displayBookings,
+      todaySessionsCount: todayBookings.length,
+      formattedTodayHours: sessionsHours.toFixed(1).replace('.0', ''),
+      tomorrowBookings: upcomingTomorrow,
+    };
+  }, [sortedConfirmed, trainerBookings, todayIstStr, tomorrowDateStr]);
+
+  const isTomorrowScheduleEnabled = useMemo(() => {
+    if (!currentCoach) return false;
+    const [yearStr, monthStr] = tomorrowDateStr.split('-');
+    const allTomorrowSlots = generateMonthlySlots(Number(monthStr) - 1, Number(yearStr));
+    const tomorrowSlotsData = allTomorrowSlots.find((d) => d.date === tomorrowDateStr)?.slots || [];
+    const overrideByTime = new Map<string, boolean>();
+    for (const o of currentCoach.preferences?.availabilityOverrides || []) {
+      if (normalizeDate(o.date) !== tomorrowDateStr) continue;
+      overrideByTime.set(canonicalizeTimeRange(o.time), o.isAvailable);
+    }
+    return tomorrowSlotsData.some((slot) => {
+      const override = overrideByTime.get(canonicalizeTimeRange(slot.time));
+      return override ?? true;
+    });
+  }, [currentCoach, tomorrowDateStr]);
+
+  const availabilityDayKey = new Date().toDateString();
+  const reservationCount = (Database.schema.slot_reservations || []).length;
+  const todayAvail = useMemo(() => {
     if (!currentCoach) return { booked: 0, available: 0 };
     const todayDateStr = normalizeDate(new Date());
     const allDaysSlots = generateMonthlySlots(new Date().getMonth(), new Date().getFullYear());
     const todaySlotsData = allDaysSlots.find((d) => d.date === todayDateStr)?.slots || [];
-    const availabilityOverrides = currentCoach.preferences?.availabilityOverrides || [];
-    const reservations = Database.schema.slot_reservations || [];
-    
+
+    const overrideByTime = new Map<string, boolean>();
+    for (const o of currentCoach.preferences?.availabilityOverrides || []) {
+      if (normalizeDate(o.date) !== todayDateStr) continue;
+      overrideByTime.set(canonicalizeTimeRange(o.time), o.isAvailable);
+    }
+    const bookedTimes = new Set<string>();
+    for (const b of bookings) {
+      if (b.trainerId !== currentCoach.id || b.status !== 'upcoming') continue;
+      if (normalizeDate(b.date) !== todayDateStr) continue;
+      bookedTimes.add(canonicalizeTimeRange(b.time));
+    }
+    const nowMs = Date.now();
+    const reservedTimes = new Set<string>();
+    for (const r of Database.schema.slot_reservations || []) {
+      if (r.trainer_id !== currentCoach.id || r.expires_at <= nowMs) continue;
+      if (normalizeDate(r.slot_date) !== todayDateStr) continue;
+      reservedTimes.add(canonicalizeTimeRange(r.slot_time));
+    }
+
     let bookedSlotsToday = 0;
     let availableSlotsToday = 0;
-
-    todaySlotsData.forEach((slot) => {
-      const isBooked = bookings.some((b) => 
-        b.trainerId === currentCoach.id && 
-        normalizeDate(b.date) === normalizeDate(todayDateStr) && 
-        canonicalizeTimeRange(b.time) === canonicalizeTimeRange(slot.time) && 
-        b.status === 'upcoming'
-      );
-      const isReserved = reservations.some((r) =>
-        r.trainer_id === currentCoach.id &&
-        normalizeDate(r.slot_date) === normalizeDate(todayDateStr) &&
-        canonicalizeTimeRange(r.slot_time) === canonicalizeTimeRange(slot.time) &&
-        r.expires_at > Date.now()
-      );
-      const override = availabilityOverrides.find((o) => 
-        normalizeDate(o.date) === normalizeDate(todayDateStr) && 
-        canonicalizeTimeRange(o.time) === canonicalizeTimeRange(slot.time)
-      );
-      const isAvailable = override ? override.isAvailable : true;
-      if (isBooked || isReserved) {
+    for (const slot of todaySlotsData) {
+      const timeKey = canonicalizeTimeRange(slot.time);
+      if (bookedTimes.has(timeKey) || reservedTimes.has(timeKey)) {
         bookedSlotsToday++;
-      } else if (isAvailable) {
+      } else if (overrideByTime.get(timeKey) ?? true) {
         availableSlotsToday++;
       }
-    });
+    }
 
     return {
       booked: bookedSlotsToday * 1.5,
       available: availableSlotsToday * 1.5
     };
-  };
-
-  const availabilityDayKey = new Date().toDateString();
-  const reservationCount = (Database.schema.slot_reservations || []).length;
-  const todayAvail = useMemo(
-    () => getTodayAvailability(),
-    [currentCoach, bookings, availabilityDayKey, reservationCount]
-  );
+  }, [currentCoach, bookings, availabilityDayKey, reservationCount]);
   const formattedBookedHours = todayAvail.booked.toFixed(1).replace('.0', '');
   const formattedAvailableHours = todayAvail.available.toFixed(1).replace('.0', '');
 
@@ -877,7 +862,6 @@ export default function HomeScreen() {
     };
   });
   const holdTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isAliveRef = useRef(true);
 
   const handlePressIn = () => {
     setIsHolding(true);
@@ -1409,69 +1393,54 @@ export default function HomeScreen() {
               </View>
 
               {/* Priority 0: Auto-Accepted Pending Acknowledgements */}
-              {(() => {
-                const pendingAcks = bookings.filter(b =>
-                  b.timelineStatus === 'trainer_accepted' && 
-                  b.trainerAcknowledgement === 'pending' &&
-                  (b.trainerId === user.id || b.trainerName === user.name || (currentCoach && b.trainerId === currentCoach.id))
-                );
-                if (pendingAcks.length === 0) return null;
-                return (
-                  <View className="gap-3 mb-6">
-                    <View className="flex-row justify-between items-center pr-1">
-                      <Text className="text-amber-600 text-xs font-bold uppercase tracking-wider pl-1">
-                        Auto-Accepted Requests • {pendingAcks.length}
-                      </Text>
-                    </View>
-                    {pendingAcks.map(req => (
-                      <AcknowledgementCard
-                        key={req.id}
-                        booking={req}
-                        onAcknowledge={handleAcknowledgeRequest}
-                        onPress={(id) => navigateSafely({ pathname: '/session-detail', params: { id } })}
-                      />
-                    ))}
+              {pendingAckBookings.length > 0 && (
+                <View className="gap-3 mb-6">
+                  <View className="flex-row justify-between items-center pr-1">
+                    <Text className="text-amber-600 text-xs font-bold uppercase tracking-wider pl-1">
+                      Auto-Accepted Requests • {pendingAckBookings.length}
+                    </Text>
                   </View>
-                );
-              })()}
+                  {pendingAckBookings.map(req => (
+                    <AcknowledgementCard
+                      key={req.id}
+                      booking={req}
+                      onAcknowledge={handleAcknowledgeRequest}
+                      onPress={handleOpenSession}
+                    />
+                  ))}
+                </View>
+              )}
 
               {/* Priority 1: New Requests */}
-              {(() => {
-                const requests = bookings.filter(b =>
-                  b.timelineStatus === 'booked' && 
-                  (b.trainerId === user.id || b.trainerName === user.name || (currentCoach && b.trainerId === currentCoach.id))
-                );
-                if (requests.length === 0) return null;
-                return (
-                  <View className="gap-3 mb-6">
-                    <View className="flex-row justify-between items-center pr-1">
-                      <Text className="text-zinc-400 text-xs font-bold uppercase tracking-wider pl-1">
-                        New Session Requests • {requests.length}
+              {newRequestBookings.length > 0 && (
+                <View className="gap-3 mb-6">
+                  <View className="flex-row justify-between items-center pr-1">
+                    <Text className="text-zinc-400 text-xs font-bold uppercase tracking-wider pl-1">
+                      New Session Requests • {newRequestBookings.length}
+                    </Text>
+                    <Pressable
+                      onPress={handleManualRefresh}
+                      disabled={isRefreshing}
+                      className="bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-150 flex-row items-center gap-1.5"
+                    >
+                      <Feather name="refresh-cw" size={10} color="#4F46E5" />
+                      <Text className="text-[#4F46E5] text-xs font-semibold uppercase">
+                        {isRefreshing ? 'Syncing...' : 'Sync'}
                       </Text>
-                      <Pressable 
-                        onPress={handleManualRefresh}
-                        disabled={isRefreshing}
-                        className="bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-150 flex-row items-center gap-1.5"
-                      >
-                        <Feather name="refresh-cw" size={10} color="#4F46E5" />
-                        <Text className="text-[#4F46E5] text-xs font-semibold uppercase">
-                          {isRefreshing ? 'Syncing...' : 'Sync'}
-                        </Text>
-                      </Pressable>
-                    </View>
-                    {requests.map(req => (
-                      <RequestCard
-                        key={req.id}
-                        booking={req}
-                        onAccept={handleAcceptRequest}
-                        onDecline={handleDeclineRequest}
-                        onTimeout={handleTimeoutRequest}
-                        onPress={(id) => navigateSafely({ pathname: '/session-detail', params: { id } })}
-                      />
-                    ))}
+                    </Pressable>
                   </View>
-                );
-              })()}
+                  {newRequestBookings.map(req => (
+                    <RequestCard
+                      key={req.id}
+                      booking={req}
+                      onAccept={handleAcceptRequest}
+                      onDecline={handleDeclineRequest}
+                      onTimeout={handleTimeoutRequest}
+                      onPress={handleOpenSession}
+                    />
+                  ))}
+                </View>
+              )}
 
               {/* Priority 2: Current Active Session */}
               {activeSession ? (

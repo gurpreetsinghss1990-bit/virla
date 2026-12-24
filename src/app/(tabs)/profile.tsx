@@ -159,27 +159,26 @@ export default function ProfileScreen() {
     };
   }, []);
 
-  const checkApplicationStatus = async () => {
-    const userPhone = profile.mobile;
-    if (userPhone) {
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const userPhone = profile.mobile;
+      if (!userPhone) return;
       try {
         const userApp = await Database.fetchTrainerApplicationByPhone(userPhone);
-        if (userApp) {
-          setHasApplied(true);
-          setUserApplication(userApp);
-        } else {
-          setHasApplied(false);
-          setUserApplication(null);
-        }
-      } catch (e) {}
-    }
-  };
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      checkApplicationStatus();
+        if (cancelled) return;
+        setHasApplied(Boolean(userApp));
+        setUserApplication(userApp || null);
+      } catch {
+        if (cancelled) return;
+        setHasApplied(false);
+        setUserApplication(null);
+      }
     }, 0);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [profile.mobile]);
 
   // Client Profile Edit modal visibility (form state isolated inside ClientEditProfileSheet)
@@ -323,7 +322,9 @@ export default function ProfileScreen() {
     if (coach && coach.bankDetails) {
       parsedBankDetails = JSON.parse(coach.bankDetails);
     }
-  } catch (e) {}
+  } catch {
+    // Keep empty bank details when stored JSON is malformed.
+  }
 
   const [isEditingTrainer, setIsEditingTrainer] = useState(false);
 

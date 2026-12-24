@@ -261,8 +261,8 @@ export default function BookingsScreen() {
         setShowSupportChatModal(true);
         return;
       }
-    } catch (e) {
-      console.warn('[Bookings] Check existing ticket error:', e);
+    } catch {
+      // Fall through to raise-ticket modal when no existing ticket can be loaded.
     }
     // Otherwise open the raise support ticket modal
     setShowRaiseTicketModal(true);
@@ -317,8 +317,11 @@ export default function BookingsScreen() {
     enableAllSlotsForDay
   } = useCoachStore();
 
-  const coach = coaches.find(
-    c => c.id === user.id || c.name === user.name || (user.name && c.name?.toLowerCase().startsWith(user.name.toLowerCase()))
+  const coach = useMemo(
+    () => coaches.find(
+      c => c.id === user.id || c.name === user.name || (user.name && c.name?.toLowerCase().startsWith(user.name.toLowerCase()))
+    ),
+    [coaches, user.id, user.name]
   );
 
   const monthlySlots = useMemo(
@@ -373,8 +376,8 @@ export default function BookingsScreen() {
       try {
         await Database.load();
         syncAllDomainStores();
-      } catch (err) {
-        console.warn('Failed to load database in bookings tab:', err);
+      } catch {
+        // Keep the tab interactive even if the initial database load fails.
       } finally {
         clearTimeout(safetyTimer);
         setLoading(false);
@@ -481,12 +484,12 @@ export default function BookingsScreen() {
       times.add(canonicalizeTimeRange(r.slot_time));
     }
 
-    const overridesByDate = new Map<string, Map<string, any>>();
+    const overridesByDate = new Map<string, Map<string, (typeof availabilityOverrides)[number]>>();
     for (const o of overrides) {
       const dateKey = normalizeDate(o.date);
       let times = overridesByDate.get(dateKey);
       if (!times) {
-        times = new Map<string, any>();
+        times = new Map<string, (typeof availabilityOverrides)[number]>();
         overridesByDate.set(dateKey, times);
       }
       times.set(canonicalizeTimeRange(o.time), o);
@@ -555,7 +558,7 @@ export default function BookingsScreen() {
       }
     }
 
-    const overridesByTime = new Map<string, any>();
+    const overridesByTime = new Map<string, (typeof availabilityOverrides)[number]>();
     for (const o of availabilityOverrides) {
       if (normalizeDate(o.date) === targetDate) {
         overridesByTime.set(canonicalizeTimeRange(o.time), o);
@@ -619,7 +622,7 @@ export default function BookingsScreen() {
     const tomorrowSlotsData = generateMonthlySlots(tomorrow.getMonth(), tomorrow.getFullYear())
       .find(d => d.date === tomorrowStr)?.slots || [];
     const overrides = coach?.preferences?.availabilityOverrides || [];
-    const overridesByTime = new Map<string, any>();
+    const overridesByTime = new Map<string, (typeof availabilityOverrides)[number]>();
     for (const o of overrides) {
       if (normalizeDate(o.date) === tomorrowStr) {
         overridesByTime.set(canonicalizeTimeRange(o.time), o);

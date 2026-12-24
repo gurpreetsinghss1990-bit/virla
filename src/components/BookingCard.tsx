@@ -101,39 +101,15 @@ export const BookingCard = React.memo(function BookingCard({ booking, onOpenSupp
 
   const executeEarlyCancellation = async () => {
     setIsCancelling(true);
-    console.log("[BOOKING-CANCEL-TRACE] [EARLY] START");
-    console.log(`bookingId: ${booking.id}`);
-    console.log(`customerId: ${booking.clientId}`);
-    console.log(`authenticatedUserId: ${Database.getCurrentUserId()}`);
-    console.log(`bookingStatus: ${booking.status}`);
-    console.log(`scheduledStart: ${range.start.toISOString()}`);
-    console.log(`currentTime: ${now.toISOString()}`);
-    console.log(`timeUntilStart: ${timeUntilStartHours.toFixed(2)} hours`);
-    console.log(`timeClassification: MORE_THAN_TWO_HOURS`);
-    console.log(`buttonPressed: YES`);
-    console.log(`confirmationShown: YES`);
-    console.log(`confirmationConfirmed: YES`);
-    console.log(`storeHandlerCalled: YES`);
-    console.log(`databaseMethodCalled: YES`);
-    console.log(`rpcCalled: YES`);
     try {
       await cancelSession(booking.id);
-      console.log("[BOOKING-CANCEL-TRACE] [EARLY] SUCCESS");
-      console.log(`rpcReturned: SUCCESS`);
-      console.log(`finalBookingStatus: cancelled`);
-      console.log(`creditTransactionResult: refunded`);
-      console.log(`refreshCompleted: YES`);
-      console.log("[BOOKING-CANCEL-TRACE] ---------------------------");
       if (Platform.OS === 'web') {
         window.alert('Your home session has been successfully cancelled.');
       } else {
         Alert.alert('Session Cancelled', 'Your home session has been successfully cancelled.');
       }
     } catch (e: any) {
-      console.error("[BOOKING-CANCEL-TRACE] [EARLY] FAILED");
-      console.error(`rpcReturned: ERROR`);
-      console.error(`rpcError:`, e);
-      console.log("[BOOKING-CANCEL-TRACE] ---------------------------");
+      console.error('Cancel session (early) failed:', e);
       if (Platform.OS === 'web') {
         window.alert("We couldn't cancel this session. Please try again.");
       } else {
@@ -146,19 +122,12 @@ export const BookingCard = React.memo(function BookingCard({ booking, onOpenSupp
 
   const handleCancel = () => {
     if (isPast) {
-      console.warn(`[BOOKING-CANCEL-TRACE] Past booking cancellation attempted/blocked. ID: ${booking.id}`);
       return;
     }
-
-    const classification = isMoreThanTwoHours ? 'MORE_THAN_TWO_HOURS' : 'WITHIN_TWO_HOURS';
-    console.log(`[BOOKING-CANCEL-TRACE] handleCancel invoked.`);
-    console.log(`bookingId: ${booking.id}`);
-    console.log(`timeClassification: ${classification}`);
 
     if (isWithinTwoHours) {
       // Within 2 hours: Open warning modal
       setShowCancelWarningModal(true);
-      console.log(`[BOOKING-CANCEL-TRACE] Warning modal opened.`);
     } else {
       // More than 2 hours: Standard cancellation confirmation
       if (Platform.OS === 'web') {
@@ -187,29 +156,8 @@ export const BookingCard = React.memo(function BookingCard({ booking, onOpenSupp
 
   const handleConfirmCancelWithinTwoHours = async () => {
     setIsCancelling(true);
-    console.log("[BOOKING-CANCEL-TRACE] [LATE] START");
-    console.log(`bookingId: ${booking.id}`);
-    console.log(`customerId: ${booking.clientId}`);
-    console.log(`authenticatedUserId: ${Database.getCurrentUserId()}`);
-    console.log(`bookingStatus: ${booking.status}`);
-    console.log(`scheduledStart: ${range.start.toISOString()}`);
-    console.log(`currentTime: ${now.toISOString()}`);
-    console.log(`timeUntilStart: ${timeUntilStartHours.toFixed(2)} hours`);
-    console.log(`timeClassification: WITHIN_TWO_HOURS`);
-    console.log(`buttonPressed: YES`);
-    console.log(`confirmationShown: YES`);
-    console.log(`confirmationConfirmed: YES`);
-    console.log(`storeHandlerCalled: YES`);
-    console.log(`databaseMethodCalled: YES`);
-    console.log(`rpcCalled: YES`);
     try {
       await cancelSession(booking.id);
-      console.log("[BOOKING-CANCEL-TRACE] [LATE] SUCCESS");
-      console.log(`rpcReturned: SUCCESS`);
-      console.log(`finalBookingStatus: cancelled`);
-      console.log(`creditTransactionResult: forfeited`);
-      console.log(`refreshCompleted: YES`);
-      console.log("[BOOKING-CANCEL-TRACE] ---------------------------");
       setShowCancelWarningModal(false);
       if (Platform.OS === 'web') {
         window.alert(`Your session has been successfully cancelled. ${booking.sessionType === 'COUPLE' ? '2 credits' : '1 credit'} forfeited.`);
@@ -217,10 +165,7 @@ export const BookingCard = React.memo(function BookingCard({ booking, onOpenSupp
         Alert.alert('Session Cancelled', `Your session has been successfully cancelled. ${booking.sessionType === 'COUPLE' ? '2 credits' : '1 credit'} forfeited.`);
       }
     } catch (e: any) {
-      console.error("[BOOKING-CANCEL-TRACE] [LATE] FAILED");
-      console.error(`rpcReturned: ERROR`);
-      console.error(`rpcError:`, e);
-      console.log("[BOOKING-CANCEL-TRACE] ---------------------------");
+      console.error('Cancel session (late) failed:', e);
       if (Platform.OS === 'web') {
         window.alert("We couldn't cancel this session. Please try again.");
       } else {

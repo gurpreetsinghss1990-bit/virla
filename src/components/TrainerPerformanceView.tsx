@@ -23,6 +23,8 @@ export const TrainerPerformanceView: React.FC<TrainerPerformanceViewProps> = ({
   currentStats,
 }) => {
   const activeAnimStyle = animatedFadeStyle || (fadeAnim && typeof fadeAnim === 'object' && 'value' in fadeAnim ? { opacity: fadeAnim } : fadeAnim) || {};
+  const chartData: Array<{ label: string; val: number; cap?: string }> = currentStats.chartData || [];
+  const maxVal = chartData.reduce((max, item) => Math.max(max, item.val || 0), 0);
 
   return (
     <>
@@ -107,13 +109,13 @@ export const TrainerPerformanceView: React.FC<TrainerPerformanceViewProps> = ({
 
         <View style={{ height: 152, justifyContent: 'flex-end', paddingTop: 8 }}>
           <View className="flex-row items-end justify-between">
-            {currentStats.chartData.map((d: any, index: number) => {
-              const isPeak = d.val > 0 && d.val === Math.max(...currentStats.chartData.map((c: any) => c.val));
+            {chartData.map((d, index) => {
+              const isPeak = d.val > 0 && d.val === maxVal;
               const heightPercent = d.val ? `${d.val}%` : '6%';
-              const barWidth = currentStats.chartData.length > 5 ? 24 : 30;
-              const shadowWidth = currentStats.chartData.length > 5 ? 20 : 24;
+              const barWidth = chartData.length > 5 ? 24 : 30;
+              const shadowWidth = chartData.length > 5 ? 20 : 24;
               return (
-                <View key={index} className="items-center flex-1">
+                <View key={`${d.label}-${index}`} className="items-center flex-1">
                   {/* 3D Floating Peak Indicator */}
                   <View style={{ height: 20, justifyContent: 'center', marginBottom: 6 }}>
                     {isPeak ? (
