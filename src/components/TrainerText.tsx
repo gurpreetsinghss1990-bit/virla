@@ -1,5 +1,6 @@
 import React from 'react';
 import { Text as RNText, StyleSheet, type TextStyle } from 'react-native';
+import { isLoaded as isFontLoaded } from 'expo-font';
 import { useUserStore } from '../store/userStore';
 
 const OUTFIT_BY_WEIGHT: Record<string, string> = {
@@ -63,6 +64,18 @@ export const Text = React.forwardRef<any, Props>(function TrainerAwareText(
       ? String(flat.fontWeight)
       : weightFromClassName(className) || '400';
   const fontFamily = OUTFIT_BY_WEIGHT[weight] || OUTFIT_BY_WEIGHT['400'];
+
+  let fontReady = false;
+  try {
+    fontReady = isFontLoaded(fontFamily);
+  } catch {
+    fontReady = false;
+  }
+
+  // If the weight-specific font is not registered yet, keep the original fontWeight so bold text never falls back to regular.
+  if (!fontReady) {
+    return <RNText ref={ref} {...rest} className={className} style={style} />;
+  }
 
   return (
     <RNText
