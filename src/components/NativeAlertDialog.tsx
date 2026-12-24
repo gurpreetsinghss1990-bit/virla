@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Alert, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 
 export interface NativeAlertDialogProps {
   visible: boolean;
@@ -29,6 +29,7 @@ export const NativeAlertDialog: React.FC<NativeAlertDialogProps> = ({
   onDismiss,
   onClose,
 }) => {
+  const isDark = useColorScheme() === 'dark';
   const isShowingRef = useRef(false);
 
   const handleClose = () => {
@@ -85,7 +86,7 @@ export const NativeAlertDialog: React.FC<NativeAlertDialogProps> = ({
             <AlertDialog.Title>
               <Text 
                 fontWeight="bold" 
-                color="#09090B"
+                color={isDark ? '#FFFFFF' : '#09090B'}
                 style={{ fontSize: 20 }}
               >
                 {title}
@@ -95,7 +96,7 @@ export const NativeAlertDialog: React.FC<NativeAlertDialogProps> = ({
               <AlertDialog.Text>
                 <Text 
                   fontWeight="bold" 
-                  color="#27272A"
+                  color={isDark ? '#E4E4E7' : '#27272A'}
                   style={{ fontSize: 15 }}
                 >
                   {message}
@@ -114,9 +115,9 @@ export const NativeAlertDialog: React.FC<NativeAlertDialogProps> = ({
               <AlertDialog.DismissButton>
                 <TextButton 
                   onClick={handleClose}
-                  colors={{ contentColor: '#71717A' }}
+                  colors={{ contentColor: isDark ? '#D4D4D8' : '#71717A' }}
                 >
-                  <Text fontWeight="medium" color="#71717A">{cancelText}</Text>
+                  <Text fontWeight="medium" color={isDark ? '#D4D4D8' : '#71717A'}>{cancelText}</Text>
                 </TextButton>
               </AlertDialog.DismissButton>
             )}
