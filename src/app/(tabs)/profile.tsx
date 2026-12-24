@@ -10,7 +10,7 @@ import { FitnessGoalsModal } from '../../components/FitnessGoalsModal';
 import { NativeAlertDialog } from '../../components/NativeAlertDialog';
 import { NativeSingleChoiceDialog } from '../../components/NativeSingleChoiceDialog';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View, TextInput, Alert, Platform, KeyboardAvoidingView, BackHandler, Pressable, StyleSheet } from 'react-native';
+import { View, TextInput, Alert, Platform, KeyboardAvoidingView, BackHandler, Pressable, StyleSheet, Linking } from 'react-native';
 import { Text } from '../../components/TrainerText';
 import { InteractionManager } from '../../utils/interactionManager';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -534,7 +534,10 @@ export default function ProfileScreen() {
         'VIRLA uses your location while the app is in use to set your service area and address.'
       );
       if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'Location permission is required.');
+        Alert.alert('Location Permission Needed', 'Allow location access for Virla in Settings to use your current location.', [
+          { text: 'Not Now', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => { Linking.openSettings().catch(() => {}); } },
+        ]);
         setIsSearchingLocation(false);
         return;
       }

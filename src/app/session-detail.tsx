@@ -1910,7 +1910,7 @@ export default function SessionDetailScreen() {
                 }}
               >
                 <View className="flex-row gap-4 items-start">
-                  <AvatarImage uri={booking.trainerPhoto} className="w-14 h-14 rounded-full border border-zinc-200" />
+                  <AvatarImage uri={booking.trainerPhoto} className="w-14 h-14 rounded-full border border-zinc-200" style={{ width: 56, height: 56 }} />
                   <View className="flex-1">
                     <View className="flex-row items-center gap-1.5 flex-wrap">
                       <Text className="text-zinc-950 text-base font-extrabold">Coach {booking.trainerName}</Text>

@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform, Share } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform, Share, Linking } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -18,7 +18,7 @@ import { useMembershipStore } from '../store/membershipStore';
 import { calculateDistanceKm, trainerServiceRadiusKm, fetchGooglePlacesAutocomplete, fetchGooglePlaceDetails, isValidServiceCoord, reverseGeocodeCoords, AutocompleteSuggestion, searchNearbyPlaces } from '../utils/distance';
 import { normalizeDate, canonicalizeTimeRange, formatToDDMMYYYY } from '../utils/date';
 import * as Location from 'expo-location';
-import { requestForegroundLocationWithDisclosure, showNativeAlert } from '../utils/locationDisclosure';
+import { requestForegroundLocationWithDisclosure } from '../utils/locationDisclosure';
 import { useAddressStore } from '../store/addressStore';
 import { useCoachStore, generateMonthlySlots } from '../store/coachStore';
 import { isAreaServedByAnyTrainer } from '../utils/serviceArea';
@@ -39,6 +39,31 @@ import { BookingLocationStep } from '../components/booking/BookingLocationStep';
 import { BookingDateTimeStep } from '../components/booking/BookingDateTimeStep';
 import { BookingHealthSafetyStep } from '../components/booking/BookingHealthSafetyStep';
 import { BookingReviewStep } from '../components/booking/BookingReviewStep';
+
+async function getCurrentPositionWithTimeout(timeoutMs = 12000) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Location request timed out. Please try again or enter your address manually.')),
+          timeoutMs
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function showLocationSettingsAlert(title: string, message: string) {
+  Alert.alert(title, message, [
+    { text: 'Not Now', style: 'cancel' },
+    { text: 'Open Settings', onPress: () => { Linking.openSettings().catch(() => {}); } },
+  ]);
+}
+
 function splitAddress(fullAddress: string) {
   if (!fullAddress) return { main: 'Selected Location', secondary: '' };
   const commaIndex = fullAddress.indexOf(',');
@@ -526,9 +551,9 @@ export default function BookingScreen() {
         'VIRLA uses your location while the app is in use to detect your training address and match nearby trainers.'
       );
       if (status !== 'granted') {
-        showNativeAlert(
+        showLocationSettingsAlert(
           'Location Permission Required 📍',
-          'Virla requires location access to pinpoint your doorstep workout address and check service availability. Please allow location access to proceed.'
+          'Virla requires location access to pinpoint your doorstep workout address and check service availability. Please allow location access in Settings or enter your address manually.'
         );
         return;
       }
@@ -568,9 +593,7 @@ export default function BookingScreen() {
     let lng = activeCoords.lng !== 0 ? activeCoords.lng : (savedFallback?.lng ?? 0);
 
     try {
-      const loc = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced
-      });
+      const loc = await getCurrentPositionWithTimeout();
       lat = loc.coords.latitude;
       lng = loc.coords.longitude;
       setGpsAccuracy(loc.coords.accuracy || null);
@@ -1397,12 +1420,14 @@ export default function BookingScreen() {
         'VIRLA uses your location while the app is in use to detect your training address and match nearby trainers.'
       );
       if (status !== 'granted') {
-        throw new Error('Location permission was denied. Please allow location access in settings or enter your address manually.');
+        showLocationSettingsAlert(
+          'Location Permission Needed',
+          'Allow location access for Virla in Settings to use your current location, or enter your address manually.'
+        );
+        return;
       }
       
-      const loc = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced
-      });
+      const loc = await getCurrentPositionWithTimeout();
       const { latitude, longitude, accuracy } = loc.coords;
       setGpsAccuracy(accuracy || null);
 

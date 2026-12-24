@@ -16,7 +16,12 @@ import { configureGlobalTextInputCursor } from '../utils/configureTextInputCurso
 import { useEngagementNudges } from '../hooks/useEngagementNudges';
 import { useToastStore } from '../store/toastStore';
 import { initMetaTracking } from '../utils/metaTracking';
+import { cssInterop } from 'nativewind';
+import { Image as ExpoImage } from 'expo-image';
 import '../global.css';
+
+// expo-image is not registered by NativeWind, so className (width/height/rounded) was dropped on native.
+cssInterop(ExpoImage, { className: 'style' });
 
 // Install custom alert interceptor so Alert.alert routes to clean top popup
 

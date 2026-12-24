@@ -322,7 +322,10 @@ export default function CommunicationScreen() {
       if (status !== 'granted') {
         setIsSharingLocation(false);
         setIsLocationConfirmVisible(false);
-        Alert.alert('Permission Required', 'Location permission is required to share your live location.');
+        Alert.alert('Location Permission Needed', 'Allow location access for Virla in Settings to share your live location.', [
+          { text: 'Not Now', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => { Linking.openSettings().catch(() => {}); } },
+        ]);
         return;
       }
 
