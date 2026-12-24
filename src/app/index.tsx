@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import Svg, { Path, Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,9 @@ import { bootstrapApp } from '../utils/bootstrap';
 
 export default function SplashScreen() {
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
+  const wordmarkAvailable = screenWidth - 24 * 2 - 12 - 8 - 44 - 8;
+  const wordmarkScale = Math.min(1, Math.max(0.6, wordmarkAvailable / 188));
 
   // 🚀 100% UI Thread Reanimated Shared Values
   const screenFade = useSharedValue(0);
@@ -265,7 +268,18 @@ export default function SplashScreen() {
           {/* Brand Lockup: VIRLA Wordmark + Crimson Spark */}
           <View style={styles.brandRow}>
             {/* VIRLA Wordmark with exact geometric spacing */}
-            <Text style={styles.virlaWordmark}>
+            <Text
+              style={[
+                styles.virlaWordmark,
+                {
+                  fontSize: 44 * wordmarkScale,
+                  letterSpacing: 12 * wordmarkScale,
+                  marginLeft: 12 * wordmarkScale,
+                },
+              ]}
+              allowFontScaling={false}
+              numberOfLines={1}
+            >
               VIRLA
             </Text>
 
