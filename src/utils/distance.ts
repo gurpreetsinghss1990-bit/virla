@@ -154,49 +154,88 @@ async function fetchAutocompleteUncached(
 }
 
 /**
+ * Query variants for Nominatim: exact first, then progressively simpler variants because OSM
+ * often has the place but fails when a user appends a locality, city or generic POI suffix.
+ */
+function buildOsmQueryCandidates(input: string): string[] {
+  const candidates: string[] = [];
+  const add = (query: string) => {
+    const clean = query.trim();
+    if (clean.length >= 2 && !candidates.includes(clean)) candidates.push(clean);
+  };
+
+  add(input);
+
+  const poiSuffix = /\s+(?:metro\s+station|metro|railway\s+station|railway|bus\s+station|bus\s+depot|bus\s+stop|station)$/i;
+  const localitySuffix = /\s+(?:andheri(?:\s+west)?|mumbai|maharashtra|india)$/i;
+
+  let reduced = input.trim().replace(poiSuffix, '');
+  add(reduced);
+  reduced = reduced.replace(localitySuffix, '');
+  add(reduced);
+  add(reduced.replace(localitySuffix, ''));
+
+  const words = input.trim().split(/\s+/);
+  for (let drop = 1; drop <= 2 && words.length - drop >= 2; drop++) {
+    add(words.slice(0, words.length - drop).join(' '));
+  }
+
+  return candidates;
+}
+
+/**
  * Free OSM (OpenStreetMap / Nominatim) Autocomplete Search Fallback
  */
 async function fetchOsmPlacesAutocomplete(input: string, signal?: AbortSignal): Promise<AutocompleteSuggestion[]> {
-  try {
-    const trimmed = input.trim();
-    if (trimmed.length < 2) return [];
+  const trimmed = input.trim();
+  if (trimmed.length < 2) return [];
 
-    // Query Nominatim restricted to India (with Mumbai prioritization)
-    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(trimmed)}&countrycodes=in&limit=6&addressdetails=1`;
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': 'VirlaFitnessApp/1.0',
-        'Accept-Language': 'en',
-      },
-      signal,
-    });
+  let items: any[] = [];
+  for (const candidate of buildOsmQueryCandidates(trimmed)) {
+    // Mumbai viewbox prioritises local matches while still allowing other Indian cities.
+    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(candidate)}&countrycodes=in&limit=6&addressdetails=1&viewbox=72.75,19.25,72.95,18.85&bounded=0`;
+    try {
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': 'VirlaFitnessApp/1.0',
+          'Accept-Language': 'en',
+        },
+        signal,
+      });
 
-    if (res.ok) {
-      const items = await res.json();
-      if (Array.isArray(items) && items.length > 0) {
-        return items.map((item: any) => {
-          const addr = item.address || {};
-          const mainTitle = addr.building || addr.amenity || addr.road || addr.suburb || addr.neighbourhood || item.name || trimmed;
-          const secondary = [
-            addr.suburb || addr.neighbourhood,
-            addr.city || addr.town || addr.city_district || 'Mumbai',
-            addr.state || 'Maharashtra',
-          ].filter(Boolean).join(', ');
-
-          // Encode coordinates directly into placeId for 0-latency resolution: "osm_<lat>_<lng>_<name>"
-          const encodedPlaceId = `osm_${item.lat}_${item.lon}_${encodeURIComponent(item.display_name || mainTitle)}`;
-
-          return {
-            placeId: encodedPlaceId,
-            description: item.display_name || `${mainTitle}, ${secondary}`,
-            mainText: mainTitle,
-            secondaryText: secondary || 'Mumbai, India',
-          };
-        });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          items = data;
+          break;
+        }
       }
+    } catch (e: any) {
+      if (e?.name === 'AbortError') throw e;
+      console.warn('[OSM Autocomplete] search failed:', e);
     }
-  } catch (e) {
-    console.warn('[OSM Autocomplete] search failed:', e);
+  }
+
+  if (items.length > 0) {
+    return items.map((item: any) => {
+      const addr = item.address || {};
+      const mainTitle = addr.building || addr.amenity || addr.road || addr.suburb || addr.neighbourhood || item.name || trimmed;
+      const secondary = [
+        addr.suburb || addr.neighbourhood,
+        addr.city || addr.town || addr.city_district || 'Mumbai',
+        addr.state || 'Maharashtra',
+      ].filter(Boolean).join(', ');
+
+      // Encode coordinates directly into placeId for 0-latency resolution: "osm_<lat>_<lng>_<name>"
+      const encodedPlaceId = `osm_${item.lat}_${item.lon}_${encodeURIComponent(item.display_name || mainTitle)}`;
+
+      return {
+        placeId: encodedPlaceId,
+        description: item.display_name || `${mainTitle}, ${secondary}`,
+        mainText: mainTitle,
+        secondaryText: secondary || 'Mumbai, India',
+      };
+    });
   }
 
   if (typeof __DEV__ !== 'undefined' && __DEV__) {
