@@ -1220,7 +1220,7 @@ export default function HomeScreen() {
                   marginLeft: 3,
                 }}
               >
-                {role === 'trainer' ? 'IRLA PRO' : 'IRLA'}
+                IRLA
               </Text>
             </View>
             <Text 
