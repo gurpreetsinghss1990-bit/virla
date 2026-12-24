@@ -241,18 +241,20 @@ export function BottomNavigation({ state, descriptors, navigation }: any) {
             // Render central '+' slot only for non-trainer roles
             return (
               <React.Fragment key="group-center">
-                <View className="items-center justify-center px-1 py-0.5 z-20 relative" style={{ minHeight: 42 }}>
+                <View className="items-center justify-center px-1 py-0.5 z-20 relative" style={{ minHeight: 50 }}>
                   <Pressable
                     onPress={handlePlusPress}
-                    className="w-10 h-10 rounded-full bg-[#E11D48] items-center justify-center"
+                    className="w-12 h-12 rounded-full bg-[#E11D48] items-center justify-center"
                     style={{
                       backgroundColor: '#E11D48',
-                      minHeight: 40,
-                      minWidth: 40,
-                      ...softShadow({ color: '#E11D48', opacity: 0.3, radius: 6, offsetY: 3 }),
+                      minHeight: 48,
+                      minWidth: 48,
+                      borderWidth: 2,
+                      borderColor: '#FFFFFF',
+                      ...softShadow({ color: '#E11D48', opacity: 0.42, radius: 9, offsetY: 4 }),
                     }}
                   >
-                    <Feather name="plus" size={20} color="white" />
+                    <Feather name="plus" size={26} color="white" />
                   </Pressable>
                 </View>
                 {tabElement}

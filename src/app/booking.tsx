@@ -425,8 +425,11 @@ export default function BookingScreen() {
   // Stops early immediately on the first matching trainer (no extra loops). Trainer identity is never exposed.
   const isAreaCoveredByTrainer = useCallback((userLat: number, userLng: number): boolean => {
     // Database se fresh coaches uthao, na ki stale store se
-    const freshCoaches = Database.getCoaches() || coaches;
-    return isAreaServedByAnyTrainer(userLat, userLng, freshCoaches);
+    const freshCoaches = Database.getCoaches();
+    const activeCoaches = freshCoaches.length > 0 ? freshCoaches : coaches;
+    // Coaches not loaded yet = unknown, never falsely mark a real address as outside.
+    if (!activeCoaches?.length) return true;
+    return isAreaServedByAnyTrainer(userLat, userLng, activeCoaches);
   }, [coaches]);
   const [successBookingId, setSuccessBookingId] = useState(initialBookingId);
 
@@ -437,6 +440,19 @@ export default function BookingScreen() {
       useAddressStore.getState().syncFromDB();
     }
   }, [step]);
+
+  // Re-check coverage once trainer bases finish loading/reload so a cold start
+  // never leaves an in-area address stuck on "Outside Area".
+  useEffect(() => {
+    if (step !== 3 || !coaches.length) return;
+    const addr = !isAddAddressModalVisible && selectedAddressId
+      ? addresses.find(a => a.id === selectedAddressId)
+      : undefined;
+    const lat = addr ? addr.lat : activeCoords.lat;
+    const lng = addr ? addr.lng : activeCoords.lng;
+    if (!lat || !lng) return;
+    setIsLocationOutsideCoverage(!isAreaServedByAnyTrainer(lat, lng, coaches));
+  }, [coaches, step]);
 
 
   // Fallback to latest booking if step 7 (success) is mounted/refreshed without a specific bookingId
@@ -573,6 +589,7 @@ export default function BookingScreen() {
     }
 
     setActiveCoords({ lat, lng });
+    setIsLocationOutsideCoverage(!isAreaCoveredByTrainer(lat, lng));
 
     setTimeout(() => {
       mapRef.current?.animateToRegion({
