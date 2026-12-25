@@ -70,7 +70,7 @@ export const ClientFitnessGoalsCard = React.memo(function ClientFitnessGoalsCard
         </Pressable>
       </View>
 
-      <View className="flex-row flex-wrap gap-2 mb-4">
+      <View className="flex-row flex-wrap gap-2 mb-4 overflow-hidden">
         {displayGoalsData.displayGoals.map((goal, idx) => (
           <NativeGoalChip
             key={`${goal}-${idx}`}

@@ -149,7 +149,7 @@ export default function FitnessGoalsScreen() {
           </View>
 
           {/* Goals Selection list */}
-          <View className="flex-row flex-wrap gap-3">
+          <View className="flex-row flex-wrap gap-3 overflow-hidden">
             {visibleGoals.map((goal) => {
               const isSelected = selectedGoals.includes(goal);
               return (
