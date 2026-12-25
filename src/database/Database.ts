@@ -3388,7 +3388,7 @@ requested assignment: Reassignment attempt via ${trainer?.action || 'timeout'}`)
 
   // Invoices & Purchases
   getLedgerTransactions(userId: string): Invoice[] {
-    return this.schema.credit_transactions.filter(t => t.userId === userId);
+    return this.schema.credit_transactions.filter(t => t.userId === userId && t.status === 'paid');
   }
 
   addLedgerTransaction(userId: string, tx: Invoice): void {
