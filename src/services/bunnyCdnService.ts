@@ -4,7 +4,7 @@
  * Note: Only public CDN distribution URLs are used in the client app.
  * Storage API/Access keys are never embedded in client source code.
  */
-export const BUNNY_CDN_BASE_URL = 'https: s=//virla.b-cdn.net';
+export const BUNNY_CDN_BASE_URL = 'https://virla.b-cdn.net';
 
 export const BUNNY_CDN_ASSETS = {
   TRAINER_VIDEO_KALPESH: `${BUNNY_CDN_BASE_URL}/Trainer%20Videos/coach_avatar_v2.mp4`,
