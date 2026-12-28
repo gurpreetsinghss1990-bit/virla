@@ -51,7 +51,7 @@ export const ClientRecoveryHeroCard: React.FC<ClientRecoveryHeroCardProps> = ({
             lineHeight: 16,
           }}
         >
-          Your bespoke personal concierge is ready for today's session.
+          {greeting.subtitle || "Your bespoke personal concierge is ready for today's session."}
         </Text>
       </View>
 

@@ -21,6 +21,15 @@ export const NOTIFICATION_CHANNELS = {
   VIRLA_GENERAL: 'virla_general'
 };
 
+export interface SeasonalNotificationPayload {
+  id: string;
+  title: string;
+  body: string;
+  triggerDate: Date;
+  deepLink: string;
+  type: 'Promotions';
+}
+
 export class PushNotificationService {
   static isNotificationsSupported(): boolean {
     if (Platform.OS === 'web') return false;
@@ -176,5 +185,69 @@ export class PushNotificationService {
     } catch (e: any) {
       console.warn('[PUSH SERVICE] Android channels setup skipped/failed (uncompiled native modules):', e.message);
     }
+  }
+
+  /**
+   * Schedules upcoming seasonal (Christmas / New Year) local push notifications
+   * once per campaign identifier without prompting unauthenticated users.
+   */
+  static async scheduleSeasonalNotifications(items: SeasonalNotificationPayload[]): Promise<string[]> {
+    if (!this.isNotificationsSupported() || items.length === 0) {
+      return [];
+    }
+
+    const scheduledIds: string[] = [];
+    try {
+      const Notifications = require('expo-notifications');
+      let { status } = await Notifications.getPermissionsAsync();
+      if (status === 'undetermined') {
+        const req = await Notifications.requestPermissionsAsync();
+        status = req.status;
+      }
+      if (status !== 'granted') {
+        return [];
+      }
+
+      await this.configureNotificationChannelsAsync();
+
+      const existing = await Notifications.getAllScheduledNotificationsAsync();
+      const existingIds = new Set<string>(
+        (existing || []).map((req: any) => String(req?.identifier || req?.content?.data?.seasonalId || ''))
+      );
+
+      const nowMs = Date.now();
+      for (const item of items) {
+        if (item.triggerDate.getTime() <= nowMs) continue;
+        if (existingIds.has(item.id)) {
+          try {
+            await Notifications.cancelScheduledNotificationAsync(item.id);
+          } catch {}
+        }
+
+        await Notifications.scheduleNotificationAsync({
+          identifier: item.id,
+          content: {
+            title: item.title,
+            body: item.body,
+            data: {
+              deepLink: item.deepLink,
+              type: item.type,
+              seasonalId: item.id,
+            },
+            sound: true,
+            ...(Platform.OS === 'android' ? { channelId: NOTIFICATION_CHANNELS.VIRLA_GENERAL } : {}),
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: item.triggerDate,
+          },
+        });
+        scheduledIds.push(item.id);
+      }
+    } catch (e: any) {
+      console.warn('[PUSH SERVICE] Seasonal notification scheduling skipped:', e?.message || e);
+    }
+
+    return scheduledIds;
   }
 }

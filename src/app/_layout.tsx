@@ -15,6 +15,7 @@ import { ForegroundLocationDisclosureDialog } from '../utils/locationDisclosure'
 import { AppErrorBoundary, AppErrorFallback } from '../components/AppErrorBoundary';
 import { configureGlobalTextInputCursor } from '../utils/configureTextInputCursor';
 import { useEngagementNudges } from '../hooks/useEngagementNudges';
+import { useSeasonalNotifications } from '../hooks/useSeasonalNotifications';
 import { useToastStore } from '../store/toastStore';
 import { initMetaTracking } from '../utils/metaTracking';
 import '../global.css';
@@ -36,6 +37,7 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   useEngagementNudges();
+  useSeasonalNotifications();
 
   useEffect(() => {
     // Hide splash screen immediately since we handle the premium splash layout in index.tsx

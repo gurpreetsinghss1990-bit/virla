@@ -2,9 +2,10 @@ import { AppLogo, Heading, PrimaryButton, Subtitle } from '@/presentation/compon
 import { Feather } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Dimensions, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, TouchableWithoutFeedback, View } from 'react-native';
+import { Alert, AppState, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, TouchableWithoutFeedback, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -745,7 +746,7 @@ export default function GetStartedScreen() {
   };
 
   // Remove animated loop values - keep background solid & calm without jumping
-  const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   // Exact geometric arc dimensions proportional to screen
   const outerWidth = screenWidth * 1.7;
@@ -757,125 +758,135 @@ export default function GetStartedScreen() {
 
   return (
     <TouchableWithoutFeedback onPress={Platform.OS === 'web' ? undefined : Keyboard.dismiss}>
-      <View style={{ flex: 1, backgroundColor: '#FFF5F6', paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 16) }}>
+      <View style={{ flex: 1, backgroundColor: '#FFF5F6' }}>
+        <StatusBar style="dark" translucent backgroundColor="transparent" />
+
+        {/* Full-bleed Rose-Silk Concierge Canvas */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            overflow: 'hidden',
+            zIndex: 0,
+          }}
+          pointerEvents="none"
+        >
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${screenWidth} ${screenHeight}`}
+            preserveAspectRatio="none"
+            fill="none"
+          >
+            <Defs>
+              {/* 1. Rose Silk Top */}
+              <LinearGradient id="roseSilkTop" x1="50%" y1="0%" x2="50%" y2="100%">
+                <Stop offset="0%" stopColor="#FECDD3" stopOpacity="0.8" />
+                <Stop offset="45%" stopColor="#FFE4E6" stopOpacity="0.5" />
+                <Stop offset="100%" stopColor="#FFF5F6" stopOpacity="0" />
+              </LinearGradient>
+              {/* 2. Top-Right Athletic Crimson Bloom */}
+              <LinearGradient id="crimsonAuraRight" x1="100%" y1="0%" x2="0%" y2="100%">
+                <Stop offset="0%" stopColor="#E11D48" stopOpacity="0.14" />
+                <Stop offset="60%" stopColor="#FFF5F6" stopOpacity="0" />
+              </LinearGradient>
+              {/* 3. Bottom-Left Warm Amber/Gold Whisper */}
+              <LinearGradient id="amberAuraLeft" x1="0%" y1="100%" x2="100%" y2="0%">
+                <Stop offset="0%" stopColor="#F59E0B" stopOpacity="0.08" />
+                <Stop offset="60%" stopColor="#FFF5F6" stopOpacity="0" />
+              </LinearGradient>
+              {/* 4. Bottom Center Crimson Footprint */}
+              <LinearGradient id="crimsonFootprint" x1="50%" y1="100%" x2="50%" y2="0%">
+                <Stop offset="0%" stopColor="#E11D48" stopOpacity="0.08" />
+                <Stop offset="100%" stopColor="#FFF5F6" stopOpacity="0" />
+              </LinearGradient>
+            </Defs>
+
+            {/* Balanced gradient washes */}
+            <Circle cx={screenWidth * 0.5} cy={-20} r={screenWidth * 0.88} fill="url(#roseSilkTop)" />
+            <Circle cx={screenWidth * 0.9} cy={screenHeight * 0.22} r={screenWidth * 0.68} fill="url(#crimsonAuraRight)" />
+            <Circle cx={screenWidth * 0.1} cy={screenHeight * 0.75} r={screenWidth * 0.62} fill="url(#amberAuraLeft)" />
+            <Circle cx={screenWidth * 0.5} cy={screenHeight} r={screenWidth * 0.78} fill="url(#crimsonFootprint)" />
+          </Svg>
+        </View>
+
+        {/* Full-bleed Circular Waves & Concentric Lines */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            overflow: 'hidden',
+            zIndex: 1,
+          }}
+        >
+          {/* Outer Arc (width: 170%, height: 600px) */}
+          <View
+            style={{
+              position: 'absolute',
+              top: insets.top - 160,
+              left: (screenWidth - outerWidth) / 2,
+              width: outerWidth,
+              height: outerHeight,
+              borderRadius: outerWidth / 2,
+              borderWidth: 1,
+              borderColor: 'rgba(15, 23, 42, 0.06)',
+            }}
+          />
+
+          {/* Mid Arc (Dashed - width: 135%, height: 480px) */}
+          <View
+            style={{
+              position: 'absolute',
+              top: insets.top - 90,
+              left: (screenWidth - midWidth) / 2,
+              width: midWidth,
+              height: midHeight,
+              borderRadius: midWidth / 2,
+              borderWidth: 1.2,
+              borderStyle: 'dashed',
+              borderColor: 'rgba(15, 23, 42, 0.07)',
+            }}
+          />
+
+          {/* Inner Arc (width: 105%, height: 380px) */}
+          <View
+            style={{
+              position: 'absolute',
+              top: insets.top - 30,
+              left: (screenWidth - innerWidth) / 2,
+              width: innerWidth,
+              height: innerHeight,
+              borderRadius: innerWidth / 2,
+              borderWidth: 1,
+              borderColor: 'rgba(15, 23, 42, 0.05)',
+            }}
+          />
+        </View>
+
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           enabled={Platform.OS === 'ios' && isAppActive}
-          className="flex-1"
+          style={{ flex: 1, zIndex: 10 }}
         >
-          {/* Balanced Rose-Silk Concierge Canvas with visible gentle warmth */}
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              overflow: 'hidden',
-            }}
-            pointerEvents="none"
-          >
-            <Svg width="100%" height="100%" viewBox={`0 0 ${screenWidth} ${screenHeight}`} fill="none">
-              <Defs>
-                {/* 1. Rose Silk Top */}
-                <LinearGradient id="roseSilkTop" x1="50%" y1="0%" x2="50%" y2="100%">
-                  <Stop offset="0%" stopColor="#FECDD3" stopOpacity="0.8" />
-                  <Stop offset="45%" stopColor="#FFE4E6" stopOpacity="0.5" />
-                  <Stop offset="100%" stopColor="#FFF5F6" stopOpacity="0" />
-                </LinearGradient>
-                {/* 2. Top-Right Athletic Crimson Bloom */}
-                <LinearGradient id="crimsonAuraRight" x1="100%" y1="0%" x2="0%" y2="100%">
-                  <Stop offset="0%" stopColor="#E11D48" stopOpacity="0.14" />
-                  <Stop offset="60%" stopColor="#FFF5F6" stopOpacity="0" />
-                </LinearGradient>
-                {/* 3. Bottom-Left Warm Amber/Gold Whisper */}
-                <LinearGradient id="amberAuraLeft" x1="0%" y1="100%" x2="100%" y2="0%">
-                  <Stop offset="0%" stopColor="#F59E0B" stopOpacity="0.08" />
-                  <Stop offset="60%" stopColor="#FFF5F6" stopOpacity="0" />
-                </LinearGradient>
-                {/* 4. Bottom Center Crimson Footprint */}
-                <LinearGradient id="crimsonFootprint" x1="50%" y1="100%" x2="50%" y2="0%">
-                  <Stop offset="0%" stopColor="#E11D48" stopOpacity="0.08" />
-                  <Stop offset="100%" stopColor="#FFF5F6" stopOpacity="0" />
-                </LinearGradient>
-              </Defs>
-
-              {/* Balanced gradient washes */}
-              <Circle cx={screenWidth * 0.5} cy={-20} r={screenWidth * 0.88} fill="url(#roseSilkTop)" />
-              <Circle cx={screenWidth * 0.9} cy={screenHeight * 0.22} r={screenWidth * 0.68} fill="url(#crimsonAuraRight)" />
-              <Circle cx={screenWidth * 0.1} cy={screenHeight * 0.75} r={screenWidth * 0.62} fill="url(#amberAuraLeft)" />
-              <Circle cx={screenWidth * 0.5} cy={screenHeight} r={screenWidth * 0.78} fill="url(#crimsonFootprint)" />
-            </Svg>
-          </View>
-
-          {/* 🌊 Circular Waves & Concentric Lines: Whisper-Soft Pearl Slate (rgba(15, 23, 42, 0.05)) */}
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: insets.top,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              overflow: 'hidden',
-              zIndex: 1,
-            }}
-          >
-            {/* Outer Arc (width: 170%, height: 600px, top: -160px relative to header) */}
-            <View
-              style={{
-                position: 'absolute',
-                top: -160 - insets.top,
-                left: (screenWidth - outerWidth) / 2,
-                width: outerWidth,
-                height: outerHeight,
-                borderRadius: outerWidth / 2,
-                borderWidth: 1,
-                borderColor: 'rgba(15, 23, 42, 0.06)',
-              }}
-            />
-
-            {/* Mid Arc (Dashed - width: 135%, height: 480px, top: -90px) */}
-            <View
-              style={{
-                position: 'absolute',
-                top: -90 - insets.top,
-                left: (screenWidth - midWidth) / 2,
-                width: midWidth,
-                height: midHeight,
-                borderRadius: midWidth / 2,
-                borderWidth: 1.2,
-                borderStyle: 'dashed',
-                borderColor: 'rgba(15, 23, 42, 0.07)',
-              }}
-            />
-
-            {/* Inner Arc (width: 105%, height: 380px, top: -30px) */}
-            <View
-              style={{
-                position: 'absolute',
-                top: -30 - insets.top,
-                left: (screenWidth - innerWidth) / 2,
-                width: innerWidth,
-                height: innerHeight,
-                borderRadius: innerWidth / 2,
-                borderWidth: 1,
-                borderColor: 'rgba(15, 23, 42, 0.05)',
-              }}
-            />
-          </View>
-
           <ScrollView
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            contentInsetAdjustmentBehavior="never"
             contentContainerStyle={{
               flexGrow: 1,
               justifyContent: 'space-between',
               paddingHorizontal: 24,
-              paddingTop: 16,
-              paddingBottom: 20,
+              paddingTop: insets.top + 16,
+              paddingBottom: Math.max(insets.bottom, 16) + 20,
             }}
-            className="flex-1 z-10"
+            style={{ flex: 1 }}
           >
             {/* Top Brand Header */}
             <View className="items-center pt-2">

@@ -223,8 +223,9 @@ export default function OnboardingScreen() {
         return (
           <View
             style={{
-              width: SCREEN_WIDTH,
+              width: SCREEN_WIDTH * 1.48,
               height: '100%',
+              marginLeft: -4,
               justifyContent: 'center',
               alignItems: 'flex-start',
               overflow: 'visible',
@@ -233,9 +234,8 @@ export default function OnboardingScreen() {
             <ExpoImage
               source={require('../../assets/images/left_edge_emerging_phone_transparent.webp')}
               style={{
-                width: Math.min(SCREEN_WIDTH * 1.05, 440),
+                width: '100%',
                 height: '100%',
-                marginLeft: -SCREEN_WIDTH * 0.05,
               }}
               contentFit="contain"
               priority="high"
@@ -478,7 +478,7 @@ export default function OnboardingScreen() {
               <View
                 style={{
                   width: SCREEN_WIDTH,
-                  height: SCREEN_HEIGHT * 0.45,
+                  height: currentSlide === 2 ? SCREEN_HEIGHT * 0.48 : SCREEN_HEIGHT * 0.45,
                   marginHorizontal: -24,
                   alignItems: currentSlide === 2 ? 'flex-start' : 'center',
                   justifyContent: 'center',

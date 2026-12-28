@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { Feather, Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
@@ -45,6 +46,13 @@ import { NativeOverviewCard } from '../../components/NativeOverviewCard';
 import { NativeAlertDialog } from '../../components/NativeAlertDialog';
 import { resolveAvatarSource } from '../../components/AvatarImage';
 import { useAIWellnessStore } from '../../store/aiWellnessStore';
+import {
+  getChristmasHomeSubtitle,
+  isChristmasEve,
+  isChristmasEveEntryActive,
+  PREVIEW_CHRISTMAS_EVE_ENTRY,
+} from '../../hooks/useSeasonalNotifications';
+import { ChristmasEveEntryModal } from '../../components/ChristmasEveEntryModal';
 import { SessionEngine } from '../../services/SessionEngine';
 import { locationTrackerService } from '../../services/LocationTrackerService';
 import { Booking } from '../../types';
@@ -472,6 +480,8 @@ export default function HomeScreen() {
   const [pendingStatusTarget, setPendingStatusTarget] = useState<'online' | 'offline'>('offline');
   const [logMetricsModalVisible, setLogMetricsModalVisible] = useState(false);
   const [logMetricsType, setLogMetricsType] = useState<'hydration' | 'calories'>('hydration');
+  const [christmasEveModalVisible, setChristmasEveModalVisible] = useState(false);
+  const hasAttemptedChristmasEveRef = useRef(false);
   const [nativeAlertState, setNativeAlertState] = useState<{
     visible: boolean;
     title: string;
@@ -1060,21 +1070,89 @@ export default function HomeScreen() {
     }
   }, [user.id, bookings]);
 
+  const [greetingNow, setGreetingNow] = useState(() => new Date());
+
+  useEffect(() => {
+    setGreetingNow(new Date());
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        setGreetingNow(new Date());
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  const christmasSubtitle = getChristmasHomeSubtitle(greetingNow);
+
+  useEffect(() => {
+    if (loading || !user?.id || hasAttemptedChristmasEveRef.current) return;
+    if (
+      partnerModalVisible ||
+      communicationModalVisible ||
+      trainerStatusModalVisible ||
+      logMetricsModalVisible
+    ) {
+      return;
+    }
+    if (!isChristmasEveEntryActive(greetingNow)) return;
+
+    let cancelled = false;
+    let showTimer: ReturnType<typeof setTimeout> | null = null;
+
+    (async () => {
+      try {
+        if (!PREVIEW_CHRISTMAS_EVE_ENTRY) {
+          const seenKey = `virla_christmas_eve_entry_seen_${greetingNow.getFullYear()}_${user.id}`;
+          const alreadySeen = await AsyncStorage.getItem(seenKey);
+          if (alreadySeen || cancelled) {
+            hasAttemptedChristmasEveRef.current = true;
+            return;
+          }
+          await AsyncStorage.setItem(seenKey, '1');
+        }
+
+        if (cancelled) return;
+        showTimer = setTimeout(() => {
+          if (!cancelled) {
+            hasAttemptedChristmasEveRef.current = true;
+            setChristmasEveModalVisible(true);
+          }
+        }, 350);
+      } catch (err) {
+        console.warn('[ChristmasEveEntry] Trigger skipped:', err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (showTimer) clearTimeout(showTimer);
+    };
+  }, [
+    communicationModalVisible,
+    greetingNow,
+    loading,
+    logMetricsModalVisible,
+    partnerModalVisible,
+    trainerStatusModalVisible,
+    user?.id,
+  ]);
+
   const getGreetingText = () => {
-    const hour = new Date().getHours();
+    const hour = greetingNow.getHours();
     const nameText = user.name || 'User';
+    const subtitle = christmasSubtitle ?? "Your bespoke personal concierge is ready for today's session.";
     if (hour < 12) {
-      return { title: `Good Morning, ${nameText} 🌅`, subtitle: 'Ready to build another strong day?' };
+      return { title: `Good Morning, ${nameText} 🌅`, subtitle };
     } else if (hour < 17) {
-      return { title: `Good Afternoon, ${nameText} ☀️`, subtitle: 'Keep your momentum active today!' };
+      return { title: `Good Afternoon, ${nameText} ☀️`, subtitle };
     } else {
-      return { title: `Good Evening, ${nameText} 🌙`, subtitle: 'How did your workout feel today?' };
+      return { title: `Good Evening, ${nameText} 🌙`, subtitle };
     }
   };
 
   const greeting = getGreetingText();
   const nameText = user.name || 'User';
-  const hour = new Date().getHours();
+  const hour = greetingNow.getHours();
   const greetingPrefix = hour < 12 ? 'Good Morning, ' : hour < 17 ? 'Good Afternoon, ' : 'Good Evening, ';
   const greetingSuffix = hour < 12 ? ' 🌅' : hour < 17 ? ' ☀️' : ' 🌙';
   const totalGreetingLength = greetingPrefix.length + nameText.length + greetingSuffix.length;
@@ -1414,6 +1492,11 @@ export default function HomeScreen() {
                 <Text className="text-zinc-500 text-xs font-medium mt-1.5">
                   {getFormattedToday()}
                 </Text>
+                {christmasSubtitle && (
+                  <Text className="text-zinc-600 text-xs font-medium mt-1">
+                    {christmasSubtitle}
+                  </Text>
+                )}
               </View>
 
               {/* Priority 0: Auto-Accepted Pending Acknowledgements */}
@@ -1983,6 +2066,14 @@ export default function HomeScreen() {
             logCaloriesAmount(amount);
           }
         }}
+      />
+
+      <ChristmasEveEntryModal
+        visible={christmasEveModalVisible}
+        userName={user?.name}
+        role={role}
+        isPreview={PREVIEW_CHRISTMAS_EVE_ENTRY && !isChristmasEve(greetingNow)}
+        onDismiss={() => setChristmasEveModalVisible(false)}
       />
 
       {/* Native Alert Dialog for Trainer Mode */}
