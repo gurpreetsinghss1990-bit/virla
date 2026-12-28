@@ -223,7 +223,7 @@ export const ClientVirlaPassCard = React.memo(function ClientVirlaPassCard({
       />
 
       <View className="flex-row justify-between items-end z-10 pt-0.5">
-        <Pressable onPress={playCreditsLayerBounce} className="flex-row items-center">
+        <Pressable onPress={playCreditsLayerBounce} className="flex-row items-center flex-shrink">
           <Reanimated.View
             style={[
               { flexDirection: 'row', alignItems: 'center' },
@@ -297,7 +297,7 @@ export const ClientVirlaPassCard = React.memo(function ClientVirlaPassCard({
           </Reanimated.View>
         </Pressable>
 
-        <View className="items-end">
+        <View className="items-end shrink-0" style={{ paddingBottom: 2 }}>
           <Text
             style={{ fontFamily: 'Outfit_700Bold' }}
             className="text-slate-500 text-[10px] uppercase tracking-wider"
@@ -312,24 +312,40 @@ export const ClientVirlaPassCard = React.memo(function ClientVirlaPassCard({
           </Text>
           <Pressable
             onPress={onOpenWallet}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             style={({ pressed }) => ({
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 4,
-              marginTop: 7,
-              paddingHorizontal: 9,
-              paddingVertical: 5,
+              justifyContent: 'center',
+              alignSelf: 'flex-end',
+              gap: 5,
+              marginTop: 8,
+              marginBottom: 4,
+              paddingHorizontal: 11,
+              paddingVertical: 7,
+              minHeight: 36,
               borderRadius: 999,
-              backgroundColor: 'rgba(255, 255, 255, 0.72)',
+              backgroundColor: 'rgba(255, 255, 255, 0.86)',
               borderWidth: 1,
-              borderColor: 'rgba(225, 29, 72, 0.14)',
+              borderColor: 'rgba(225, 29, 72, 0.2)',
               opacity: pressed ? 0.65 : 1,
             })}
           >
-            <Text style={{ fontFamily: 'Outfit_700Bold' }} className="text-[#E11D48] text-[13px] font-bold">
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: 'Outfit_700Bold',
+                fontSize: 14,
+                lineHeight: 18,
+                includeFontPadding: false,
+                color: '#E11D48',
+              }}
+            >
               View Wallet
             </Text>
-            <Feather name="arrow-right" size={14} color="#E11D48" />
+            <View style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+              <Feather name="arrow-right" size={15} color="#E11D48" />
+            </View>
           </Pressable>
         </View>
       </View>
