@@ -7,6 +7,7 @@ import { useMembershipStore } from './membershipStore';
 import { useNotificationStore } from './notificationStore';
 import { useAIStore } from './aiStore';
 import { useAddressStore } from './addressStore';
+import { useAIWellnessStore } from './aiWellnessStore';
 
 /**
  * Centrally synchronizes all domain stores from the local database cache.
@@ -22,4 +23,5 @@ export function syncAllDomainStores(): void {
   useNotificationStore.getState().syncFromDB();
   useAIStore.getState().syncFromDB();
   useAddressStore.getState().syncFromDB();
+  void useAIWellnessStore.getState().syncFromDB();
 }

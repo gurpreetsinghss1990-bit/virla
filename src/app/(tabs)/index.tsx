@@ -940,6 +940,7 @@ export default function HomeScreen() {
         useMembershipStore.getState().syncFromDB();
         useNotificationStore.getState().syncFromDB();
         useAddressStore.getState().syncFromDB();
+        void useAIWellnessStore.getState().syncFromDB(userId);
       } catch (e) {
         console.error('Home sync failed:', e);
       } finally {

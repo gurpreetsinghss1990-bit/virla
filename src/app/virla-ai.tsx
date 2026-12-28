@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useAIWellnessStore, AIWellnessPlan } from '../store/aiWellnessStore';
 import { useUserProfileStore } from '../store/userProfileStore';
+import { useUserStore } from '../store/userStore';
 import { useToastStore } from '../store/toastStore';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { GoalCard, primaryGoalsData } from '../components/GoalSelectionView';
@@ -20,6 +21,7 @@ import {
 import { ActivePlanView } from '../components/ActivePlanView';
 
 import { softShadow } from '../utils/shadows';
+import { Database } from '../database/Database';
 // ponytail: opacity ramp stands in for blur — RN has no blur filter, BlurView isn't worth it here.
 function StepIn({ delay = 0, style, children }: { delay?: number; style?: any; children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
@@ -124,7 +126,7 @@ export default function VirlaAIScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ step?: string; goal?: string }>();
   const insets = useSafeAreaInsets();
-  const { savedPlan, savePlan, clearPlan } = useAIWellnessStore();
+  const { savedPlan, savePlan, clearPlan, syncFromDB } = useAIWellnessStore();
   const profile = useUserProfileStore();
 
   const getProfileAge = () => {
@@ -174,6 +176,10 @@ export default function VirlaAIScreen() {
 
   // Animation values
   const [fadeAnim] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    void syncFromDB(useUserStore.getState().user?.id ?? Database.getCurrentUserId());
+  }, [syncFromDB]);
 
   // If a plan already exists, default to displaying it unless a specific step was requested
   useEffect(() => {
@@ -559,7 +565,7 @@ export default function VirlaAIScreen() {
 
   const handleSavePlan = () => {
     if (generatedPlan) {
-      savePlan(generatedPlan);
+      savePlan(generatedPlan, useUserStore.getState().user?.id ?? Database.getCurrentUserId());
       Alert.alert('Plan Saved Successfully', 'Your AI Wellness Plan is updated and active.', [
         { text: 'Okay', onPress: () => router.back() }
       ]);
