@@ -67,7 +67,7 @@ export const ClientRecoveryHeroCard: React.FC<ClientRecoveryHeroCardProps> = ({
       >
         <View
           className="w-full bg-[#12131F] rounded-[26px] relative overflow-hidden"
-          style={{ padding: 22, minHeight: 244 }}
+          style={{ padding: 24, minHeight: 280 }}
         >
           {/* Athlete Image on the right */}
           <View className="absolute right-0 top-0 bottom-0 w-[55%] z-0 pointer-events-none">
@@ -93,7 +93,7 @@ export const ClientRecoveryHeroCard: React.FC<ClientRecoveryHeroCardProps> = ({
           </View>
 
           {/* Hero Content */}
-          <View className="z-10 flex-1 justify-between" style={{ gap: 18 }}>
+          <View className="z-10 flex-1 justify-between" style={{ gap: 20 }}>
             {/* Recovery score and ring row */}
             <View className="flex-row items-center gap-4">
               {/* Ring Container */}
@@ -160,7 +160,7 @@ export const ClientRecoveryHeroCard: React.FC<ClientRecoveryHeroCardProps> = ({
               className="w-full bg-[#E11D48] rounded-2xl justify-between items-center px-4 flex-row mt-1"
               style={{
                 backgroundColor: '#E11D48',
-                minHeight: 52,
+                minHeight: 54,
                 borderRadius: 16,
                 ...softShadow({ color: '#E11D48', opacity: 0.3, radius: 14, offsetY: 6 }),
               }}
