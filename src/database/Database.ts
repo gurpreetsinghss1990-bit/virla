@@ -2480,7 +2480,10 @@ class DatabaseClient {
       await supabase.rpc('expire_stale_bookings');
       await supabase.rpc('expire_stale_acceptances');
       await supabase.rpc('apply_auto_acceptances');
-      const { data, error } = await supabase.from('bookings').select('*');
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .order('request_created_at', { ascending: false, nullsFirst: false });
       if (data && !error) {
         this.schema.bookings = data.map(mapBooking).filter((b: Booking) => !b.isInvalidData);
         this.runBackgroundSyncChecks();
@@ -2497,7 +2500,10 @@ class DatabaseClient {
     if (this.isSyncingBookings) return false;
     this.isSyncingBookings = true;
     try {
-      const { data, error } = await supabase.from('bookings').select('*');
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .order('request_created_at', { ascending: false, nullsFirst: false });
       if (data && !error) {
         const mapped = data.map(mapBooking).filter((b: Booking) => !b.isInvalidData);
         // Only trigger store/save if something actually changed

@@ -149,6 +149,16 @@ export default function AdminPanelScreen() {
     }
   }, [searchParams?.tab]);
 
+  useEffect(() => {
+    if (isAdminAuthorized !== true || activeTab !== 'live') return;
+    const syncLiveBookings = () => {
+      Database.syncBookingsOnly().then(() => useBookingStore.getState().syncFromDB());
+    };
+    syncLiveBookings();
+    const interval = setInterval(syncLiveBookings, 15000);
+    return () => clearInterval(interval);
+  }, [isAdminAuthorized, activeTab]);
+
     const loadApplications = async () => {
       if (isAdminAuthorized !== true) return;
       setIsLoading(true);
@@ -659,10 +669,13 @@ export default function AdminPanelScreen() {
   const pendingAppsCount = applications.filter(a => a.status === 'pending' || a.status === 'info_requested').length;
 
   // Live session analytics metrics calculation
-  const liveSessions = bookings.filter(b => {
-    const ts = (b.timelineStatus || '').toLowerCase();
-    return b.status === 'upcoming' && ts !== '' && ts !== 'booked' && ts !== 'session_closed';
-  });
+  const liveSessions = bookings
+    .filter(b => {
+      const ts = (b.timelineStatus || '').toLowerCase();
+      return b.status === 'upcoming' && ts !== '' && ts !== 'session_closed';
+    })
+    .slice()
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   
   // A session is considered delayed if it's assigned/accepted but hasn't advanced to travelling/arrived yet
   const delayedSessions = bookings.filter(b => {
@@ -1483,7 +1496,7 @@ export default function AdminPanelScreen() {
                       <>
                         {bookings
                           .slice()
-                          .reverse()
+                          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
                           .slice(0, sectionLimits.liveStream || 7)
                           .map((b) => {
                             // Determine clean latest update text based on timeline status and trainer assignment
