@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TextInput, Pressable } from 'react-native';
+import { View, Text, TextInput, Pressable, Keyboard, InputAccessoryView, Platform } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { Loading } from '../../Loading';
 import { softShadow } from '../../../utils/shadows';
@@ -25,6 +25,8 @@ interface WalletTransferTabProps {
   handleTransfer: () => void;
   t: (key: string, opts?: any) => string;
 }
+
+const TRANSFER_ACCESSORY_ID = 'virlaTransferKeyboardAccessory';
 
 export const WalletTransferTab = React.memo(function WalletTransferTab({
   transferPhone,
@@ -101,6 +103,12 @@ export const WalletTransferTab = React.memo(function WalletTransferTab({
                         }}
                         keyboardType="numeric"
                         maxLength={10}
+                        returnKeyType="done"
+                        inputAccessoryViewID={Platform.OS === 'ios' ? TRANSFER_ACCESSORY_ID : undefined}
+                        onSubmitEditing={() => {
+                          Keyboard.dismiss();
+                          if (transferPhone.length === 10) handleVerifyRecipient();
+                        }}
                         style={{
                           flex: 1,
                           backgroundColor: '#FAFBFD',
@@ -246,6 +254,12 @@ export const WalletTransferTab = React.memo(function WalletTransferTab({
                       onChangeText={(v) => setTransferAmount(clampInt(v, 6))}
                       keyboardType="numeric"
                       editable={recipientStatus === 'found'}
+                      returnKeyType="done"
+                      inputAccessoryViewID={Platform.OS === 'ios' ? TRANSFER_ACCESSORY_ID : undefined}
+                      onSubmitEditing={() => {
+                        Keyboard.dismiss();
+                        if (recipientStatus === 'found') handleTransfer();
+                      }}
                       style={{
                         backgroundColor: '#FAFBFD',
                         borderColor: '#E2E8F0',
@@ -287,6 +301,25 @@ export const WalletTransferTab = React.memo(function WalletTransferTab({
                   </Pressable>
                 </View>
               </View>
+              {Platform.OS === 'ios' && (
+                <InputAccessoryView nativeID={TRANSFER_ACCESSORY_ID}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'flex-end',
+                      paddingHorizontal: 16,
+                      paddingVertical: 10,
+                      backgroundColor: '#F8FAFC',
+                      borderTopWidth: 1,
+                      borderTopColor: '#E2E8F0',
+                    }}
+                  >
+                    <Pressable onPress={() => Keyboard.dismiss()} hitSlop={10}>
+                      <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 14, color: '#090D16' }}>Done</Text>
+                    </Pressable>
+                  </View>
+                </InputAccessoryView>
+              )}
             </View>
   );
 });
