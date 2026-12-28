@@ -310,11 +310,26 @@ export const ClientVirlaPassCard = React.memo(function ClientVirlaPassCard({
           >
             {validTillText}
           </Text>
-          <Pressable onPress={onOpenWallet} className="flex-row items-center gap-1 mt-1">
-            <Text style={{ fontFamily: 'Outfit_700Bold' }} className="text-[#E11D48] text-xs font-bold">
+          <Pressable
+            onPress={onOpenWallet}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              marginTop: 7,
+              paddingHorizontal: 9,
+              paddingVertical: 5,
+              borderRadius: 999,
+              backgroundColor: 'rgba(255, 255, 255, 0.72)',
+              borderWidth: 1,
+              borderColor: 'rgba(225, 29, 72, 0.14)',
+              opacity: pressed ? 0.65 : 1,
+            })}
+          >
+            <Text style={{ fontFamily: 'Outfit_700Bold' }} className="text-[#E11D48] text-[13px] font-bold">
               View Wallet
             </Text>
-            <Feather name="arrow-right" size={13} color="#E11D48" />
+            <Feather name="arrow-right" size={14} color="#E11D48" />
           </Pressable>
         </View>
       </View>
