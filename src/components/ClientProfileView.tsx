@@ -9,6 +9,7 @@ import {
   ClientFitnessGoalsCard,
   ClientTrainerApplicationSection,
   ClientQuickActionsCard,
+  ClientSignOutButton,
   ClientEditProfileSheet,
   getDefaultAvatarForGender,
   type InitialProfileSnapshot,
@@ -29,6 +30,7 @@ export {
   ClientFitnessGoalsCard,
   ClientTrainerApplicationSection,
   ClientQuickActionsCard,
+  ClientSignOutButton,
   ClientEditProfileSheet,
   getDefaultAvatarForGender,
   type InitialProfileSnapshot,
@@ -83,7 +85,6 @@ export const ClientProfileView: React.FC<ClientProfileViewProps> = React.memo(({
   togglePersonalInfoExpansion,
   isPersonalInfoExpanded,
   setIsGoalsModalVisible,
-  allFitnessGoals,
   hasApplied,
   userApplication,
 }) => {
@@ -140,8 +141,6 @@ export const ClientProfileView: React.FC<ClientProfileViewProps> = React.memo(({
     ? (profile.weight.includes('kg') ? profile.weight : `${profile.weight} kg`)
     : 'Not set';
 
-  const selectedGoalsKey = Array.isArray(profile.selectedGoals) ? profile.selectedGoals.join('|') : '';
-
   return (
     <Reanimated.ScrollView
       showsVerticalScrollIndicator={false}
@@ -192,10 +191,10 @@ export const ClientProfileView: React.FC<ClientProfileViewProps> = React.memo(({
         lifetimeSpend={profile.lifetimeSpend || '₹0'}
       />
 
-      <ClientFitnessGoalsCard
-        gender={profile.gender || ''}
-        selectedGoalsKey={selectedGoalsKey}
-        allFitnessGoals={allFitnessGoals}
+      <ClientQuickActionsCard
+        onNavigateStats={onNavigateStats}
+        onNavigateAddresses={onNavigateAddresses}
+        onNavigateSupport={onNavigateSupport}
         onOpenGoals={onOpenGoals}
       />
 
@@ -206,12 +205,7 @@ export const ClientProfileView: React.FC<ClientProfileViewProps> = React.memo(({
         onNavigateTrainerApp={onNavigateTrainerApp}
       />
 
-      <ClientQuickActionsCard
-        onNavigateStats={onNavigateStats}
-        onNavigateAddresses={onNavigateAddresses}
-        onNavigateSupport={onNavigateSupport}
-        onLogout={handleLogout}
-      />
+      <ClientSignOutButton onLogout={handleLogout} />
     </Reanimated.ScrollView>
   );
 });
