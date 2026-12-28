@@ -72,9 +72,7 @@
           "icon": "./assets/images/icon.png",
           "color": "#4F46E5",
           "sounds": [
-            "./assets/sounds/virla_notification.wav",
-            "./assets/sounds/virla_reminder.wav",
-            "./assets/sounds/virla_booking_alert.wav"
+            "./assets/sounds/virla_reminder.wav"
           ]
         }
       ],

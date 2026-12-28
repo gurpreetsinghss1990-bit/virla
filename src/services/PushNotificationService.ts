@@ -5,9 +5,9 @@ import { requireOptionalNativeModule } from 'expo';
 
 // Centralized sound mapping & notification taxonomy
 export const NOTIFICATION_SOUNDS = {
-  BOOKING_CONFIRMED: 'virla_notification.wav',
-  TRAINER_ASSIGNED: 'virla_notification.wav',
-  BOOKING_CANCELLED: 'virla_notification.wav',
+  BOOKING_CONFIRMED: 'default',
+  TRAINER_ASSIGNED: 'default',
+  BOOKING_CANCELLED: 'default',
   SESSION_REMINDER_1H: 'virla_reminder.wav',
   SESSION_STARTING_SOON: 'virla_reminder.wav',
   SESSION_MISSED: 'default',
@@ -16,7 +16,7 @@ export const NOTIFICATION_SOUNDS = {
 };
 
 export const NOTIFICATION_CHANNELS = {
-  VIRLA_BOOKINGS: 'virla_bookings',
+  VIRLA_BOOKINGS: 'virla_bookings_default',
   VIRLA_SESSION_REMINDERS: 'virla_session_reminders',
   VIRLA_GENERAL: 'virla_general'
 };
@@ -152,7 +152,7 @@ export class PushNotificationService {
         await Notifications.setNotificationChannelAsync(NOTIFICATION_CHANNELS.VIRLA_BOOKINGS, {
           name: 'VIRLA Bookings',
           importance: Notifications.AndroidImportance.HIGH,
-          sound: 'virla_notification.wav',
+          sound: 'default',
           vibrationPattern: [0, 250, 250, 250],
           lightColor: '#4F46E5',
         });
