@@ -148,6 +148,7 @@ export interface UserProfile {
   city: string;
   memberSince: string;
   selectedGoals: string[];
+  firstSessionDiscountUsed?: boolean;
   homeAddress?: string;
   homeLatitude?: number;
   homeLongitude?: number;
@@ -361,6 +362,7 @@ export function mapUserProfile(row: any): UserProfile {
     city: row.city || '',
     memberSince: row.member_since || '',
     selectedGoals: row.selected_goals || [],
+    firstSessionDiscountUsed: row.first_session_discount_used === true,
     homeAddress: row.home_address || '',
     homeLatitude: row.home_latitude !== null && row.home_latitude !== undefined ? Number(row.home_latitude) : undefined,
     homeLongitude: row.home_longitude !== null && row.home_longitude !== undefined ? Number(row.home_longitude) : undefined,

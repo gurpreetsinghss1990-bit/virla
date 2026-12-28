@@ -22,8 +22,24 @@ import { useUserStore } from '../store/userStore';
 import { useWalletStore } from '../store/walletStore';
 import { PlanCard, type Plan } from '../components/PlanCard';
 import { supabase } from '../database/supabaseClient';
+import { Database } from '../database/Database';
+import { refreshSessionToken } from '../services/DeviceSession';
 
 import { softShadow } from '../utils/shadows';
+
+const FIRST_SESSION_OFFER: Partial<Plan> = {
+  price: '₹749',
+  originalPrice: '₹1,499',
+  savings: '50% off for the 1st order',
+  gstText: '₹749 + 5% GST',
+  gstVal: '₹37',
+  amountVal: '₹749',
+  finalPrice: '₹786',
+  badge: '1ST BOOKING 50% OFF',
+};
+
+const withFirstSessionOffer = (plans: Plan[], eligible: boolean): Plan[] =>
+  plans.map((plan) => (plan.id === 'plan-ind-1' && eligible ? { ...plan, ...FIRST_SESSION_OFFER } : plan));
 const PLANS: Plan[] = [
   // Individual Plans (1 Person) - Image 1000080404.jpg
   // 8-Session Pack placed at the TOP as requested
@@ -234,15 +250,33 @@ export default function MembershipScreen() {
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [activeCategory, setActiveCategory] = useState<'individual' | 'couple'>('individual');
-  const [plans, setPlans] = useState<Plan[]>(PLANS);
+  const [plans, setPlans] = useState<Plan[]>(() =>
+    withFirstSessionOffer(
+      PLANS,
+      Boolean(user?.id) && Database.getProfile(user.id)?.firstSessionDiscountUsed !== true
+    )
+  );
 
   useFocusEffect(
     useCallback(() => {
       let mounted = true;
       const fetchPlans = async () => {
+        const profile = user?.id ? Database.getProfile(user.id) : null;
+        const eligible = Boolean(user?.id) && profile?.firstSessionDiscountUsed !== true;
+        const requestPlans = () =>
+          supabase.rpc('get_pricing_plans_for_user', { p_user_id: user?.id || null });
+
         try {
-          const { data, error } = await supabase
-            .rpc('get_pricing_plans_for_user', { p_user_id: user?.id || null });
+          let { data, error } = await requestPlans();
+
+          const shownSinglePrice = Array.isArray(data)
+            ? data.find((row: any) => row.id === 'plan-ind-1')?.price
+            : null;
+          if (user?.id && eligible && (error || shownSinglePrice === '₹1,499')) {
+            if (await refreshSessionToken(user.id)) {
+              ({ data, error } = await requestPlans());
+            }
+          }
 
           if (!error && data && data.length > 0 && mounted) {
             const mapped: Plan[] = data.map((row: any) => ({
@@ -265,9 +299,12 @@ export default function MembershipScreen() {
               isHighlighted: Boolean(row.is_highlighted),
             }));
             setPlans(mapped);
+          } else if (mounted) {
+            setPlans(withFirstSessionOffer(PLANS, eligible));
           }
         } catch (err) {
           console.warn('[Membership] Failed to fetch pricing_plans from backend:', err);
+          if (mounted) setPlans(withFirstSessionOffer(PLANS, eligible));
         }
       };
       fetchPlans();
