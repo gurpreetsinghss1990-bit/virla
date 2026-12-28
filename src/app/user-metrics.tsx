@@ -82,6 +82,22 @@ const INTEREST_TOPICS: InterestTopic[] = [
   },
 ];
 
+const PLACEHOLDER_NAMES = new Set([
+  'user',
+  'guest',
+  'guest user',
+  'virla athlete',
+  'virla user',
+  'complete your profile',
+]);
+
+function isRealName(value: string | null | undefined): boolean {
+  const normalized = (value || '').trim().toLowerCase();
+  if (!normalized || PLACEHOLDER_NAMES.has(normalized)) return false;
+  if (/^\+?\d[\d\s-]{6,}$/.test(normalized)) return false;
+  return true;
+}
+
 export default function UserMetricsLandingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -91,7 +107,11 @@ export default function UserMetricsLandingScreen() {
   const totalSteps = 4;
 
   // Form State
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => {
+    const storedName = useUserStore.getState().user?.name;
+    return isRealName(storedName) ? storedName!.trim() : '';
+  });
+  const [skipNameStep] = useState(() => isRealName(useUserStore.getState().user?.name));
   const [gender, setGender] = useState<GenderType>('Male');
   const [weight, setWeight] = useState(70);
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
@@ -108,24 +128,18 @@ export default function UserMetricsLandingScreen() {
   // Animations
   const contentFadeAnim = useRef(new Animated.Value(1)).current;
   const contentTranslateY = useRef(new Animated.Value(0)).current;
-  const progressAnim = useRef(new Animated.Value(1 / totalSteps)).current;
-
-  // Pre-fill user name if already partially known
-  useEffect(() => {
-    const currUser = useUserStore.getState().user;
-    if (currUser && currUser.name && currUser.name !== 'Complete your profile') {
-      setName(currUser.name);
-    }
-  }, []);
+  const effectiveTotalSteps = skipNameStep ? 3 : 4;
+  const visibleStep = skipNameStep && currentStep >= 3 ? currentStep - 1 : currentStep;
+  const progressAnim = useRef(new Animated.Value(1 / effectiveTotalSteps)).current;
 
   // Animate progress bar when currentStep changes
   useEffect(() => {
     Animated.timing(progressAnim, {
-      toValue: currentStep / totalSteps,
+      toValue: visibleStep / effectiveTotalSteps,
       duration: 350,
       useNativeDriver: false,
     }).start();
-  }, [currentStep]);
+  }, [visibleStep, effectiveTotalSteps, progressAnim]);
 
   const triggerHaptic = () => {
     if (Platform.OS !== 'web') {
@@ -172,17 +186,15 @@ export default function UserMetricsLandingScreen() {
     );
   };
 
-  const shouldSkipNameStep = name.trim().length > 0 && name.trim().toLowerCase() !== 'user';
-
   const handleNext = () => {
     triggerHaptic();
 
     if (currentStep === 1) {
       // Gender chosen -> skip Name step if already provided (e.g. from enquiry)
-      animateStepTransition(shouldSkipNameStep ? 3 : 2);
+      animateStepTransition(skipNameStep ? 3 : 2);
     } else if (currentStep === 2) {
       // Name entered -> go to Weight & Height
-      if (!name.trim()) {
+      if (!isRealName(name)) {
         Alert.alert('Name Required', 'Please tell us your name to continue.');
         return;
       }
@@ -198,7 +210,7 @@ export default function UserMetricsLandingScreen() {
 
   const handleBack = () => {
     triggerHaptic();
-    if (currentStep === 3 && shouldSkipNameStep) {
+    if (currentStep === 3 && skipNameStep) {
       animateStepTransition(1);
     } else if (currentStep > 1) {
       animateStepTransition(currentStep - 1);
@@ -215,7 +227,7 @@ export default function UserMetricsLandingScreen() {
     triggerHaptic();
     if (currentStep === 1) {
       setGender('Other');
-      animateStepTransition(shouldSkipNameStep ? 3 : 2);
+      animateStepTransition(skipNameStep ? 3 : 2);
     } else if (currentStep === 4) {
       handleFinalSubmit();
     } else {

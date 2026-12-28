@@ -8,6 +8,39 @@ import { useUserProfileStore } from '../store/userProfileStore';
 import { NativeProgressBar } from './NativeProgressBar';
 
 import { softShadow } from '../utils/shadows';
+function parseWeightToKg(input: string | number | null | undefined): number | null {
+  if (input === null || input === undefined) return null;
+  const raw = String(input).trim().toLowerCase();
+  if (!raw) return null;
+  const value = parseFloat(raw.replace(/,/g, ''));
+  if (!Number.isFinite(value) || value <= 0) return null;
+  if (raw.includes('lb') || raw.includes('pound')) return value * 0.45359237;
+  return value;
+}
+
+function parseHeightToCm(input: string | number | null | undefined): number | null {
+  if (input === null || input === undefined) return null;
+  const raw = String(input).trim().toLowerCase();
+  if (!raw) return null;
+
+  const ftIn = raw.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft|feet)\s*(\d+(?:\.\d+)?)\s*(?:"|''|in|inch|inches)?$/);
+  if (ftIn) {
+    const feet = parseFloat(ftIn[1]);
+    const inches = parseFloat(ftIn[2]);
+    if (feet >= 3 && feet <= 8 && inches >= 0 && inches < 12) return (feet * 12 + inches) * 2.54;
+  }
+
+  const value = parseFloat(raw.replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(value) || value <= 0) return null;
+  if (raw.includes('cm')) return value >= 90 && value <= 250 ? value : null;
+  if (raw.includes('"') || raw.includes("''") || /\b(in|inch|inches)\b/.test(raw)) return value * 2.54;
+  if (raw.includes("'") || /\b(ft|feet)\b/.test(raw)) return value * 30.48;
+  if (value >= 90 && value <= 250) return value;
+  if (value >= 3 && value <= 8) return value * 30.48;
+  if (value >= 36 && value <= 98) return value * 2.54;
+  return null;
+}
+
 interface CalculatedTargetsCardProps {
   plan?: AIWellnessPlan | null;
   onPress?: () => void;
@@ -29,20 +62,21 @@ export const CalculatedTargetsCard: React.FC<CalculatedTargetsCardProps> = ({
     if (plan) {
       return {
         goal: plan.fitnessGoal || profile.targetGoal || 'Fitness Protocol',
-        calories: plan.dailyCalories || 2150,
-        protein: plan.proteinTarget || 140,
-        carbs: plan.carbTarget || 220,
-        fats: plan.fatTarget || 65,
-        water: plan.hydrationGoal || '3.0 L',
-        steps: plan.dailyStepGoal || 10000,
-        frequency: plan.workoutFrequency || '4-5 Days/Wk',
+        calories: Number(plan.dailyCalories) || 0,
+        protein: Number(plan.proteinTarget) || 0,
+        carbs: Number(plan.carbTarget) || 0,
+        fats: Number(plan.fatTarget) || 0,
+        water: plan.hydrationGoal || '--',
+        steps: Number(plan.dailyStepGoal) || 0,
+        frequency: plan.workoutFrequency || '--',
         isAiGenerated: true,
+        needsProfile: false,
       };
     }
 
     // Scientific Mifflin-St Jeor BMR/TDEE calculated from real user profile metrics (no fake defaults)
-    const weightVal = parseFloat(profile.weight);
-    const heightVal = parseFloat(profile.height);
+    const weightVal = parseWeightToKg(profile.weight);
+    const heightVal = parseHeightToCm(profile.height);
     const genderVal = (profile.gender || '').trim().toLowerCase();
 
     let ageVal: number | null = null;
@@ -58,16 +92,22 @@ export const CalculatedTargetsCard: React.FC<CalculatedTargetsCardProps> = ({
         if (years > 5 && years < 120) ageVal = years;
       }
     }
+    if (ageVal === null) {
+      const profileAge = Number(profile.age);
+      if (Number.isFinite(profileAge) && profileAge > 5 && profileAge < 120) {
+        ageVal = Math.round(profileAge);
+      }
+    }
 
     const hasRealMetrics =
-      Number.isFinite(weightVal) && weightVal > 0 &&
-      Number.isFinite(heightVal) && heightVal > 0 &&
+      weightVal !== null &&
+      heightVal !== null &&
       ageVal !== null &&
       genderVal.length > 0;
 
     if (!hasRealMetrics) {
       return {
-        goal: profile.targetGoal || 'Complete Profile',
+        goal: 'Complete Profile',
         calories: 0,
         protein: 0,
         carbs: 0,
@@ -76,11 +116,13 @@ export const CalculatedTargetsCard: React.FC<CalculatedTargetsCardProps> = ({
         steps: 0,
         frequency: '--',
         isAiGenerated: false,
+        needsProfile: true,
       };
     }
 
+    const age = ageVal as number;
     const isFemale = genderVal.startsWith('f');
-    const bmr = 10 * weightVal + 6.25 * heightVal - 5 * (ageVal as number) + (isFemale ? -161 : 5);
+    const bmr = 10 * weightVal + 6.25 * heightVal - 5 * age + (isFemale ? -161 : 5);
     const tdee = bmr * 1.45;
     const isDeficit = profile.targetGoal === 'Fat Loss' || profile.targetGoal === 'Weight Loss';
     const isSurplus = profile.targetGoal === 'Muscle Gain' || profile.targetGoal === 'Strength';
@@ -99,8 +141,9 @@ export const CalculatedTargetsCard: React.FC<CalculatedTargetsCardProps> = ({
       steps: 10000,
       frequency: '4-5 Days/Wk',
       isAiGenerated: false,
+      needsProfile: false,
     };
-  }, [plan, profile.targetGoal, profile.weight, profile.height, profile.dob, profile.gender]);
+  }, [plan, profile.targetGoal, profile.weight, profile.height, profile.dob, profile.gender, profile.age]);
 
   const handleCardPress = () => {
     try {
@@ -117,9 +160,14 @@ export const CalculatedTargetsCard: React.FC<CalculatedTargetsCardProps> = ({
   // Safe percentage calculations for macro bars
   const totalMacroCalories = targets.protein * 4 + targets.carbs * 4 + targets.fats * 9;
   const baseCalories = totalMacroCalories > 0 ? totalMacroCalories : targets.calories;
-  const proteinPercent = Math.min(100, Math.max(15, Math.round(((targets.protein * 4) / baseCalories) * 100)));
-  const carbsPercent = Math.min(100, Math.max(20, Math.round(((targets.carbs * 4) / baseCalories) * 100)));
-  const fatsPercent = Math.min(100, Math.max(15, Math.round(((targets.fats * 9) / baseCalories) * 100)));
+  const macroPercent = (calories: number, minimum: number) => {
+    if (!Number.isFinite(baseCalories) || baseCalories <= 0 || calories <= 0) return 0;
+    return Math.min(100, Math.max(minimum, Math.round((calories / baseCalories) * 100)));
+  };
+  const proteinPercent = macroPercent(targets.protein * 4, 15);
+  const carbsPercent = macroPercent(targets.carbs * 4, 20);
+  const fatsPercent = macroPercent(targets.fats * 9, 15);
+  const stepsLabel = targets.steps > 0 ? targets.steps.toLocaleString() : '--';
 
   return (
     <View
@@ -301,7 +349,7 @@ export const CalculatedTargetsCard: React.FC<CalculatedTargetsCardProps> = ({
         <View className="h-6 w-[1px] bg-white/10" />
         <View className="items-center flex-1">
           <Text className="text-zinc-400 text-[10px] font-semibold uppercase tracking-wider">Steps</Text>
-          <Text className="text-white text-sm font-bold mt-1">{(targets.steps || 10000).toLocaleString()}</Text>
+          <Text className="text-white text-sm font-bold mt-1">{stepsLabel}</Text>
         </View>
         <View className="h-6 w-[1px] bg-white/10" />
         <View className="items-center flex-1">
@@ -327,12 +375,20 @@ export const CalculatedTargetsCard: React.FC<CalculatedTargetsCardProps> = ({
           <View className="flex-row items-center gap-1.5">
             <View className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             <Text className="text-zinc-400 text-[11px] font-medium">
-              {targets.isAiGenerated ? 'Active AI Protocol' : 'Scientific Profile Estimate'}
+              {targets.needsProfile
+                ? 'Complete Profile'
+                : targets.isAiGenerated
+                ? 'Active AI Protocol'
+                : 'Scientific Profile Estimate'}
             </Text>
           </View>
           <View className="flex-row items-center gap-1">
             <Text style={{ fontFamily: 'Outfit_700Bold' }} className="text-[#E11D48] text-[11px] font-bold">
-              {targets.isAiGenerated ? 'View Protocol' : 'Customize Plan'}
+              {targets.needsProfile
+                ? 'Complete Profile'
+                : targets.isAiGenerated
+                ? 'View Protocol'
+                : 'Customize Plan'}
             </Text>
             <Feather name="chevron-right" size={13} color="#E11D48" />
           </View>
