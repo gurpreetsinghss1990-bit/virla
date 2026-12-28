@@ -123,10 +123,21 @@ export const CalculatedTargetsCard: React.FC<CalculatedTargetsCardProps> = ({
     const age = ageVal as number;
     const isFemale = genderVal.startsWith('f');
     const bmr = 10 * weightVal + 6.25 * heightVal - 5 * age + (isFemale ? -161 : 5);
-    const tdee = bmr * 1.45;
+
+    const fitnessLevel = (profile.fitnessLevel || '').trim().toLowerCase();
+    const activityMultiplier =
+      fitnessLevel.includes('sedentary')
+        ? 1.2
+        : fitnessLevel.includes('light') || fitnessLevel.includes('beginner')
+          ? 1.375
+          : fitnessLevel.includes('active') || fitnessLevel.includes('advanced') || fitnessLevel.includes('athlete')
+            ? 1.725
+            : 1.55; // Moderate default
+
+    const tdee = bmr * activityMultiplier;
     const isDeficit = profile.targetGoal === 'Fat Loss' || profile.targetGoal === 'Weight Loss';
     const isSurplus = profile.targetGoal === 'Muscle Gain' || profile.targetGoal === 'Strength';
-    const calcCalories = Math.round(isDeficit ? tdee - 400 : isSurplus ? tdee + 250 : tdee);
+    const calcCalories = Math.round(isDeficit ? tdee - 400 : isSurplus ? tdee + 300 : tdee);
     const calcProtein = Math.round(weightVal * 1.8);
     const calcFats = Math.round((calcCalories * 0.25) / 9);
     const calcCarbs = Math.max(50, Math.round((calcCalories - (calcProtein * 4 + calcFats * 9)) / 4));
@@ -143,7 +154,7 @@ export const CalculatedTargetsCard: React.FC<CalculatedTargetsCardProps> = ({
       isAiGenerated: false,
       needsProfile: false,
     };
-  }, [plan, profile.targetGoal, profile.weight, profile.height, profile.dob, profile.gender, profile.age]);
+  }, [plan, profile.targetGoal, profile.weight, profile.height, profile.dob, profile.gender, profile.age, profile.fitnessLevel]);
 
   const handleCardPress = () => {
     try {

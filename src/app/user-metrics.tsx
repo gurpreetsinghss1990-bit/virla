@@ -118,6 +118,7 @@ export default function UserMetricsLandingScreen() {
   const [height, setHeight] = useState(175);
   const [heightUnit, setHeightUnit] = useState<HeightUnit>('cm');
   const [age, setAge] = useState(25);
+  const [activityLevel, setActivityLevel] = useState<'Sedentary' | 'Light' | 'Moderate' | 'Active'>('Moderate');
   const [selectedInterests, setSelectedInterests] = useState<string[]>([
     'nutrition',
     'meditation',
@@ -265,6 +266,7 @@ export default function UserMetricsLandingScreen() {
           age,
           height: `${height} ${heightUnit}`,
           weight: `${weight} ${weightUnit}`,
+          fitnessLevel: activityLevel,
           trainerPreference: 'no_preference',
           selectedGoals: selectedInterests,
         });
@@ -648,6 +650,45 @@ export default function UserMetricsLandingScreen() {
                         <Feather name="plus" size={16} color="#E11D48" />
                       </Pressable>
                     </View>
+                  </View>
+                </View>
+
+                {/* Activity Level Selector (saved to existing fitnessLevel for OTA compatibility) */}
+                <View className="mt-5">
+                  <Text className="text-[#111827] font-bold text-xs tracking-wide mb-2.5">
+                    Daily Activity Level
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2">
+                    {(['Sedentary', 'Light', 'Moderate', 'Active'] as const).map((lvl) => {
+                      const isSel = activityLevel === lvl;
+                      return (
+                        <Pressable
+                          key={lvl}
+                          onPress={() => {
+                            triggerHaptic();
+                            setActivityLevel(lvl);
+                          }}
+                          style={{
+                            paddingHorizontal: 14,
+                            paddingVertical: 10,
+                            borderRadius: 14,
+                            borderWidth: 1.5,
+                            borderColor: isSel ? '#E11D48' : '#E2E8F0',
+                            backgroundColor: isSel ? '#FFF1F2' : '#FFFFFF',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '700',
+                              color: isSel ? '#E11D48' : '#475569',
+                            }}
+                          >
+                            {lvl}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 </View>
 
