@@ -2449,16 +2449,20 @@ class DatabaseClient {
     }, 0);
   }
 
-  getBookings(userId: string): Booking[] {
+  getBookings(userId: string, includeAdminAll = false): Booking[] {
     const userObj = this.schema.users.find(u => u.id === userId);
-    const isWildcard =
+    const isAdmin =
       userId === 'u-testadmin' ||
-      userId === 'u-testclient' ||
-      userId?.startsWith('u-test') ||
       userObj?.role === 'admin' ||
       userObj?.phone?.includes('1234567891');
 
-    if (isWildcard || (userObj && userObj.role === 'admin')) {
+    if (isAdmin) {
+      if (includeAdminAll) return this.schema.bookings;
+      return this.schema.bookings.filter(b => b.clientId === userId || b.trainerId === userId || b.id.includes(userId));
+    }
+
+    const isWildcard = userId === 'u-testclient' || userId?.startsWith('u-test');
+    if (isWildcard) {
       return this.schema.bookings;
     }
     if (userObj && userObj.role === 'trainer') {

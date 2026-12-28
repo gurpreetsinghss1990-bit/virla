@@ -114,7 +114,7 @@ export default function AdminPanelScreen() {
   };
   
   // Connect shared bookingStore
-  const { bookings, updateTimelineStatus } = useBookingStore();
+  const { adminBookings: bookings, updateTimelineStatus } = useBookingStore();
 
   const checkAdminAuth = async () => {
     const userId = Database.getCurrentUserId();

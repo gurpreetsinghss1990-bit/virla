@@ -9,6 +9,7 @@ import { broadcastBookingUpdate } from '../utils/realtime';
 
 interface BookingState {
   bookings: Booking[];
+  adminBookings: Booking[];
   cancelSession: (id: string) => Promise<void>;
   rescheduleSession: (id: string, date: string, time: string) => Promise<void>;
   addBooking: (booking: Omit<Booking, 'status'>) => Promise<void>;
@@ -38,6 +39,7 @@ interface BookingState {
 
 export const useBookingStore = create<BookingState>((set, get) => ({
   bookings: [],
+  adminBookings: [],
   cancelSession: async (id) => {
     const userId = Database.getCurrentUserId();
     if (!userId) {
@@ -165,10 +167,12 @@ export const useBookingStore = create<BookingState>((set, get) => ({
   syncFromDB: () => {
     const userId = Database.getCurrentUserId();
     if (userId) {
-      const list = Database.getBookings(userId);
-      set({ bookings: list });
+      set({
+        bookings: Database.getBookings(userId),
+        adminBookings: Database.getBookings(userId, true)
+      });
     } else {
-      set({ bookings: [] });
+      set({ bookings: [], adminBookings: [] });
     }
   },
   refreshBookings: async () => {
