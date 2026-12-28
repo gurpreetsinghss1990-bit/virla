@@ -40,26 +40,67 @@ export const CalculatedTargetsCard: React.FC<CalculatedTargetsCardProps> = ({
       };
     }
 
-    // Dynamic scientific fallback calculated from user profile
-    const weightVal = parseFloat(profile.weight) || 70;
+    // Scientific Mifflin-St Jeor BMR/TDEE calculated from real user profile metrics (no fake defaults)
+    const weightVal = parseFloat(profile.weight);
+    const heightVal = parseFloat(profile.height);
+    const genderVal = (profile.gender || '').trim().toLowerCase();
+
+    let ageVal: number | null = null;
+    if (profile.dob) {
+      const birth = new Date(profile.dob);
+      if (!Number.isNaN(birth.getTime())) {
+        const now = new Date();
+        let years = now.getFullYear() - birth.getFullYear();
+        const m = now.getMonth() - birth.getMonth();
+        if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) {
+          years--;
+        }
+        if (years > 5 && years < 120) ageVal = years;
+      }
+    }
+
+    const hasRealMetrics =
+      Number.isFinite(weightVal) && weightVal > 0 &&
+      Number.isFinite(heightVal) && heightVal > 0 &&
+      ageVal !== null &&
+      genderVal.length > 0;
+
+    if (!hasRealMetrics) {
+      return {
+        goal: profile.targetGoal || 'Complete Profile',
+        calories: 0,
+        protein: 0,
+        carbs: 0,
+        fats: 0,
+        water: '--',
+        steps: 0,
+        frequency: '--',
+        isAiGenerated: false,
+      };
+    }
+
+    const isFemale = genderVal.startsWith('f');
+    const bmr = 10 * weightVal + 6.25 * heightVal - 5 * (ageVal as number) + (isFemale ? -161 : 5);
+    const tdee = bmr * 1.45;
     const isDeficit = profile.targetGoal === 'Fat Loss' || profile.targetGoal === 'Weight Loss';
-    const fallbackCalories = Math.round(weightVal * (isDeficit ? 26 : 32));
-    const fallbackProtein = Math.round(weightVal * 1.8);
-    const fallbackFats = Math.round((fallbackCalories * 0.25) / 9);
-    const fallbackCarbs = Math.max(100, Math.round((fallbackCalories - (fallbackProtein * 4 + fallbackFats * 9)) / 4));
+    const isSurplus = profile.targetGoal === 'Muscle Gain' || profile.targetGoal === 'Strength';
+    const calcCalories = Math.round(isDeficit ? tdee - 400 : isSurplus ? tdee + 250 : tdee);
+    const calcProtein = Math.round(weightVal * 1.8);
+    const calcFats = Math.round((calcCalories * 0.25) / 9);
+    const calcCarbs = Math.max(50, Math.round((calcCalories - (calcProtein * 4 + calcFats * 9)) / 4));
 
     return {
       goal: profile.targetGoal || 'Personal Target',
-      calories: fallbackCalories,
-      protein: fallbackProtein,
-      carbs: fallbackCarbs,
-      fats: fallbackFats,
+      calories: calcCalories,
+      protein: calcProtein,
+      carbs: calcCarbs,
+      fats: calcFats,
       water: `${(weightVal * 0.035).toFixed(1)} L`,
       steps: 10000,
       frequency: '4-5 Days/Wk',
       isAiGenerated: false,
     };
-  }, [plan, profile.targetGoal, profile.weight]);
+  }, [plan, profile.targetGoal, profile.weight, profile.height, profile.dob, profile.gender]);
 
   const handleCardPress = () => {
     try {

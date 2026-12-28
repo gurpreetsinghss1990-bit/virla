@@ -75,21 +75,24 @@ export const WalletTransferTab = React.memo(function WalletTransferTab({
                     <Text style={{ fontFamily: 'Outfit_700Bold', letterSpacing: 0.8 }} className="text-[10px] uppercase text-slate-400 mb-1.5">
                       Recipient Phone Number
                     </Text>
-                    <View className="flex-row gap-2">
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%' }}>
                       <View 
                         style={{
+                          flexShrink: 0,
+                          height: 46,
                           backgroundColor: '#F8FAFC',
                           borderColor: '#E2E8F0',
                           borderWidth: 1,
-                          paddingHorizontal: 14,
+                          paddingHorizontal: 10,
                           borderRadius: 12,
                           justifyContent: 'center',
+                          alignItems: 'center',
                         }}
                       >
-                        <Text style={{ fontFamily: 'Outfit_700Bold' }} className="text-slate-700 text-xs">+91</Text>
+                        <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 12, color: '#334155' }}>+91</Text>
                       </View>
                       <TextInput
-                        placeholder="Enter 10-digit mobile number"
+                        placeholder="10-digit mobile number"
                         placeholderTextColor="#94A3B8"
                         value={transferPhone}
                         onChangeText={(txt) => {
@@ -111,40 +114,44 @@ export const WalletTransferTab = React.memo(function WalletTransferTab({
                         }}
                         style={{
                           flex: 1,
+                          minWidth: 0,
+                          height: 46,
                           backgroundColor: '#FAFBFD',
                           borderColor: '#E2E8F0',
                           borderWidth: 1,
-                          paddingHorizontal: 16,
-                          paddingVertical: 12,
+                          paddingHorizontal: 12,
                           borderRadius: 12,
                           fontFamily: 'Outfit_600SemiBold',
                           fontSize: 13,
                           color: '#0F172A',
                         }}
                       />
-                      <Pressable
-                        onPress={handleVerifyRecipient}
-                        style={({ pressed }) => [
-                          {
-                            backgroundColor: '#090D16',
-                            paddingHorizontal: 14,
-                            minWidth: 68,
-                            minHeight: 44,
-                            borderRadius: 12,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            opacity: pressed ? 0.85 : 1,
-                            ...softShadow({ color: '#090D16', opacity: 0.15, radius: 6, offsetY: 2 }),
-                          },
-                        ]}
-                      >
-                        <Text
-                          numberOfLines={1}
-                          style={{ fontFamily: 'Outfit_700Bold', letterSpacing: 0.6, fontSize: 11, color: '#FFFFFF' }}
-                        >
-                          VERIFY
-                        </Text>
-                      </Pressable>
+                      <View style={{ flexShrink: 0 }}>
+                        <Pressable onPress={handleVerifyRecipient}>
+                          {({ pressed }) => (
+                            <View
+                              style={{
+                                backgroundColor: '#E11D48',
+                                paddingHorizontal: 14,
+                                minWidth: 72,
+                                height: 46,
+                                borderRadius: 12,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                opacity: pressed ? 0.85 : 1,
+                                ...softShadow({ color: '#E11D48', opacity: 0.2, radius: 6, offsetY: 2 }),
+                              }}
+                            >
+                              <Text
+                                numberOfLines={1}
+                                style={{ fontFamily: 'Outfit_700Bold', letterSpacing: 0.6, fontSize: 12, color: '#FFFFFF' }}
+                              >
+                                VERIFY
+                              </Text>
+                            </View>
+                          )}
+                        </Pressable>
+                      </View>
                     </View>
 
                     {/* Recipient status confirmations */}
@@ -293,22 +300,19 @@ export const WalletTransferTab = React.memo(function WalletTransferTab({
                         alignItems: 'center',
                         justifyContent: 'center',
                         marginTop: 4,
-                        backgroundColor: recipientStatus === 'found' ? '#090D16' : '#E8EDF4',
-                        borderWidth: 1,
-                        borderColor: recipientStatus === 'found' ? '#090D16' : '#C3CEDD',
-                        opacity: pressed && recipientStatus === 'found' ? 0.88 : 1,
-                        ...(recipientStatus === 'found' ? softShadow({ color: '#090D16', opacity: 0.2, radius: 8, offsetY: 3 }) : {}),
+                        backgroundColor: '#E11D48',
+                        opacity: recipientStatus === 'found' ? (pressed ? 0.88 : 1) : 0.6,
+                        ...(recipientStatus === 'found' ? softShadow({ color: '#E11D48', opacity: 0.25, radius: 8, offsetY: 3 }) : {}),
                       },
                     ]}
                   >
                     <Text 
-                      numberOfLines={1}
                       style={{
                         fontFamily: 'Outfit_700Bold',
                         letterSpacing: 0.8,
-                        fontSize: 12,
-                        color: recipientStatus === 'found' ? '#FFFFFF' : '#475569',
+                        color: '#FFFFFF',
                       }}
+                      className="text-xs uppercase"
                     >
                       TRANSFER CREDITS
                     </Text>

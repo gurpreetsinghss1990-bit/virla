@@ -172,12 +172,14 @@ export default function UserMetricsLandingScreen() {
     );
   };
 
+  const shouldSkipNameStep = name.trim().length > 0 && name.trim().toLowerCase() !== 'user';
+
   const handleNext = () => {
     triggerHaptic();
 
     if (currentStep === 1) {
-      // Gender chosen -> go to Name
-      animateStepTransition(2);
+      // Gender chosen -> skip Name step if already provided (e.g. from enquiry)
+      animateStepTransition(shouldSkipNameStep ? 3 : 2);
     } else if (currentStep === 2) {
       // Name entered -> go to Weight & Height
       if (!name.trim()) {
@@ -196,7 +198,9 @@ export default function UserMetricsLandingScreen() {
 
   const handleBack = () => {
     triggerHaptic();
-    if (currentStep > 1) {
+    if (currentStep === 3 && shouldSkipNameStep) {
+      animateStepTransition(1);
+    } else if (currentStep > 1) {
       animateStepTransition(currentStep - 1);
     } else {
       if (router.canGoBack()) {
@@ -211,7 +215,7 @@ export default function UserMetricsLandingScreen() {
     triggerHaptic();
     if (currentStep === 1) {
       setGender('Other');
-      animateStepTransition(2);
+      animateStepTransition(shouldSkipNameStep ? 3 : 2);
     } else if (currentStep === 4) {
       handleFinalSubmit();
     } else {
