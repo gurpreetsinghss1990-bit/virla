@@ -35,13 +35,13 @@ export const CHRISTMAS_HOME_MESSAGE = 'Make time for yourself this Christmas.';
  * Set to true to preview the Christmas Eve entry animation immediately on any date.
  * Flip to false before release so the entry animation triggers only on Dec 24.
  */
-export const PREVIEW_CHRISTMAS_EVE_ENTRY = true;
+export const PREVIEW_CHRISTMAS_EVE_ENTRY = false;
 
 /**
  * Active from 3 days prior to Christmas (Dec 22) through Christmas Day (Dec 25).
  */
 export function isChristmasHomeWindow(now: Date = new Date()): boolean {
-  return now.getMonth() === 11 && now.getDate() >= 22 && now.getDate() <= 25;
+  return false;
 }
 
 export function getChristmasHomeSubtitle(now: Date = new Date()): string | undefined {

@@ -160,15 +160,33 @@ export default function ProgressScreen() {
           trainerPayoutVal: monthlyEarnings > 0 ? `₹${Math.round(monthlyEarnings / 4)}` : '85%',
           trainerPayoutProgress: 0.85,
           trainerPayoutSub: 'Target: ₹15k/wk',
-          chartData: [
-            { label: 'Mon', val: sessCount >= 1 ? 75 : 0, cap: 'Active' },
-            { label: 'Tue', val: sessCount >= 2 ? 85 : 0, cap: 'Active' },
-            { label: 'Wed', val: 0, cap: 'Rest' },
-            { label: 'Thu', val: sessCount >= 3 ? 90 : 0, cap: 'Active' },
-            { label: 'Fri', val: sessCount >= 4 ? 65 : 0, cap: 'Active' },
-            { label: 'Sat', val: sessCount >= 5 ? 80 : 0, cap: 'Active' },
-            { label: 'Sun', val: 0, cap: 'Rest' }
-          ]
+          chartData: (() => {
+            const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            const now = new Date();
+            const dayIdx = (now.getDay() + 6) % 7; // Mon=0..Sun=6
+            const weekStart = new Date(now);
+            weekStart.setHours(0, 0, 0, 0);
+            weekStart.setDate(now.getDate() - dayIdx);
+            const weekEnd = new Date(weekStart);
+            weekEnd.setDate(weekStart.getDate() + 7);
+
+            const counts = [0, 0, 0, 0, 0, 0, 0];
+            for (const b of completedJobs) {
+              const rawDate = (b as any).date || (b as any).scheduledAt || (b as any).createdAt;
+              if (!rawDate) continue;
+              const d = new Date(rawDate);
+              if (Number.isNaN(d.getTime())) continue;
+              if (d >= weekStart && d < weekEnd) {
+                const idx = (d.getDay() + 6) % 7;
+                counts[idx] += 1;
+              }
+            }
+            const maxDay = Math.max(1, ...counts);
+            return labels.map((label, i) => {
+              const val = counts[i] > 0 ? Math.round((counts[i] / maxDay) * 100) : 0;
+              return { label, val, cap: counts[i] > 0 ? 'Active' : 'Rest' };
+            });
+          })()
         };
       }
       case 'monthly': {
@@ -212,12 +230,29 @@ export default function ProgressScreen() {
           trainerPayoutVal: monthlyEarnings > 0 ? `₹${monthlyEarnings.toLocaleString()}` : '88%',
           trainerPayoutProgress: 0.88,
           trainerPayoutSub: 'Target: ₹60k/mo',
-          chartData: [
-            { label: 'Wk 1', val: sessCount >= 4 ? 75 : 30, cap: 'Active' },
-            { label: 'Wk 2', val: sessCount >= 8 ? 92 : 45, cap: 'Active' },
-            { label: 'Wk 3', val: sessCount >= 12 ? 68 : 20, cap: 'Active' },
-            { label: 'Wk 4', val: sessCount >= 16 ? 86 : 40, cap: 'Active' }
-          ]
+          chartData: (() => {
+            const labels = ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4'];
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            const counts = [0, 0, 0, 0];
+            for (const b of completedJobs) {
+              const rawDate = (b as any).date || (b as any).scheduledAt || (b as any).createdAt;
+              if (!rawDate) continue;
+              const d = new Date(rawDate);
+              if (Number.isNaN(d.getTime())) continue;
+              if (d.getFullYear() === year && d.getMonth() === month) {
+                const wk = Math.min(3, Math.floor((d.getDate() - 1) / 7));
+                counts[wk] += 1;
+              }
+            }
+            const maxWk = Math.max(1, ...counts);
+            return labels.map((label, i) => ({
+              label,
+              val: counts[i] > 0 ? Math.round((counts[i] / maxWk) * 100) : 0,
+              cap: counts[i] > 0 ? 'Active' : 'Rest',
+            }));
+          })()
         };
       }
       case 'yearly': {
@@ -259,12 +294,27 @@ export default function ProgressScreen() {
           trainerPayoutVal: monthlyEarnings > 0 ? `₹${(monthlyEarnings * 12).toLocaleString()}` : '92%',
           trainerPayoutProgress: 0.92,
           trainerPayoutSub: 'Target: ₹7.2L/yr',
-          chartData: [
-            { label: 'Q1', val: sessCount >= 20 ? 82 : 35, cap: 'Active' },
-            { label: 'Q2', val: sessCount >= 40 ? 94 : 50, cap: 'Active' },
-            { label: 'Q3', val: sessCount >= 60 ? 76 : 40, cap: 'Active' },
-            { label: 'Q4', val: sessCount >= 80 ? 90 : 45, cap: 'Active' }
-          ]
+          chartData: (() => {
+            const labels = ['Q1', 'Q2', 'Q3', 'Q4'];
+            const year = new Date().getFullYear();
+            const counts = [0, 0, 0, 0];
+            for (const b of completedJobs) {
+              const rawDate = (b as any).date || (b as any).scheduledAt || (b as any).createdAt;
+              if (!rawDate) continue;
+              const d = new Date(rawDate);
+              if (Number.isNaN(d.getTime())) continue;
+              if (d.getFullYear() === year) {
+                const q = Math.floor(d.getMonth() / 3);
+                counts[q] += 1;
+              }
+            }
+            const maxQ = Math.max(1, ...counts);
+            return labels.map((label, i) => ({
+              label,
+              val: counts[i] > 0 ? Math.round((counts[i] / maxQ) * 100) : 0,
+              cap: counts[i] > 0 ? 'Active' : 'Rest',
+            }));
+          })()
         };
       }
     }

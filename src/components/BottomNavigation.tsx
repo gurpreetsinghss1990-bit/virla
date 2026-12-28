@@ -11,7 +11,6 @@ import { useUserStore } from '../store/userStore';
 import { useChatStore } from '../store/chatStore';
 
 import { softShadow } from '../utils/shadows';
-import { SantaCapHomeIcon } from './SantaCapHomeIcon';
 let useMaterialColorsSafe: any = null;
 if (Platform.OS === 'android') {
   try {
@@ -101,7 +100,10 @@ export function BottomNavigation({ state, descriptors, navigation }: any) {
 
   const getIcon = (routeName: string, isFocused: boolean) => {
     if (routeName === 'index') {
-      return <SantaCapHomeIcon isFocused={isFocused} />;
+      const homeIcon = isFocused ? 'home' : 'home-outline';
+      return (
+        <Ionicons name={homeIcon} size={22} color={isFocused ? '#E11D48' : '#475569'} />
+      );
     }
 
     let iconName: any = 'calendar-outline';
