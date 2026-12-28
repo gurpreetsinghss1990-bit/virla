@@ -161,7 +161,6 @@ export class PushNotificationService {
         await Notifications.setNotificationChannelAsync(NOTIFICATION_CHANNELS.VIRLA_BOOKINGS, {
           name: 'VIRLA Bookings',
           importance: Notifications.AndroidImportance.HIGH,
-          sound: 'default',
           vibrationPattern: [0, 250, 250, 250],
           lightColor: '#4F46E5',
         });

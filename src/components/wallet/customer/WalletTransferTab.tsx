@@ -50,7 +50,15 @@ export const WalletTransferTab = React.memo(function WalletTransferTab({
 }: WalletTransferTabProps) {
   return (
 <View className="gap-3">
-              <View className="px-0.5">
+              <View
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  paddingVertical: 10,
+                  paddingHorizontal: 14,
+                  borderRadius: 14,
+                  zIndex: 2,
+                }}
+              >
                 <Text style={{ fontFamily: 'Outfit_700Bold' }} className="text-base text-slate-900 tracking-tight leading-tight">
                   Peer-to-Peer Transfer
                 </Text>

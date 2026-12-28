@@ -79,8 +79,8 @@ export default function ProgressScreen() {
     const totComp = comp.length;
     const totUpc = upc.length;
     const rawEff = Math.max(totalSessions || 0, totComp || 0);
-    const eff = rawEff === 0 ? 3 : rawEff;
-    const strk = currentStreak || 4;
+    const eff = rawEff;
+    const strk = currentStreak || 0;
     const earnList = user.id && role === 'trainer' ? Database.getEarnings(user.id) : [];
     const moEarn = earnList.reduce((acc, earn) => acc + (earn.amount > 0 ? earn.amount : 0), 0);
 
@@ -109,12 +109,41 @@ export default function ProgressScreen() {
   const currentStats = useMemo(() => {
     const userId = user.id || Database.getCurrentUserId();
     const dateStr = new Date().toLocaleDateString('en-CA');
-    const dbRecovery = userId ? (Database.getRecoveryScore(userId, dateStr) ?? 85) : 85;
+    const dbRecovery = userId ? (Database.getRecoveryScore(userId, dateStr) ?? 0) : 0;
     const caloriesBurned = userId ? Database.getCalories(userId, dateStr) : 0;
     const totalJobs = totalCompleted + cancelledJobs.length;
     const attendanceRate = totalJobs > 0
       ? Math.round((totalCompleted / totalJobs) * 100)
-      : (effectiveSessions > 0 ? 96 : 0);
+      : 0;
+
+    // Real period buckets from completedJobs dates
+    const now = new Date();
+    const dayIdx = (now.getDay() + 6) % 7; // Mon=0..Sun=6
+    const weekStart = new Date(now);
+    weekStart.setHours(0, 0, 0, 0);
+    weekStart.setDate(now.getDate() - dayIdx);
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekStart.getDate() + 7);
+
+    const getBookingDate = (b: any): Date | null => {
+      const rawDate = b?.date || b?.scheduledAt || b?.createdAt;
+      if (!rawDate) return null;
+      const d = new Date(rawDate);
+      return Number.isNaN(d.getTime()) ? null : d;
+    };
+
+    const weekCompleted = completedJobs.filter((b) => {
+      const d = getBookingDate(b);
+      return d !== null && d >= weekStart && d < weekEnd;
+    }).length;
+    const monthCompleted = completedJobs.filter((b) => {
+      const d = getBookingDate(b);
+      return d !== null && d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    }).length;
+    const yearCompleted = completedJobs.filter((b) => {
+      const d = getBookingDate(b);
+      return d !== null && d.getFullYear() === now.getFullYear();
+    }).length;
     const trainerObj = role === 'trainer' && user.id ? (Database.schema.coaches || []).find((c) => c.id === user.id) : null;
     const computedTrainerRating = trainerObj?.rating ? Number(trainerObj.rating).toFixed(2) : '4.90';
 
@@ -123,12 +152,9 @@ export default function ProgressScreen() {
         const calGoal = savedPlan?.dailyCalories && savedPlan.dailyCalories > 0
           ? Math.round(savedPlan.dailyCalories * 0.28 * 7)
           : 3500;
-        const calAmount = caloriesBurned > 0
-          ? caloriesBurned + (effectiveSessions > 0 ? effectiveSessions * 450 : 0)
-          : (effectiveSessions > 0 ? effectiveSessions * 450 : 0);
+        const sessCount = weekCompleted;
+        const calAmount = caloriesBurned + sessCount * 450;
         const calProg = calGoal > 0 ? Math.min(1.0, calAmount / calGoal) : 0;
-
-        const sessCount = effectiveSessions > 0 ? Math.min(effectiveSessions, 5) : 0;
         const sessGoal = 5;
 
         return {
@@ -193,12 +219,9 @@ export default function ProgressScreen() {
         const calGoal = savedPlan?.dailyCalories && savedPlan.dailyCalories > 0
           ? Math.round(savedPlan.dailyCalories * 0.28 * 30)
           : 14000;
-        const calAmount = caloriesBurned > 0
-          ? caloriesBurned * 4 + (effectiveSessions > 0 ? effectiveSessions * 1800 : 0)
-          : (effectiveSessions > 0 ? effectiveSessions * 1800 : 0);
+        const sessCount = monthCompleted;
+        const calAmount = caloriesBurned + sessCount * 450;
         const calProg = calGoal > 0 ? Math.min(1.0, calAmount / calGoal) : 0;
-
-        const sessCount = effectiveSessions > 0 ? Math.min(effectiveSessions * 4, 20) : 0;
         const sessGoal = 20;
 
         return {
@@ -257,12 +280,9 @@ export default function ProgressScreen() {
       }
       case 'yearly': {
         const calGoal = 150000;
-        const calAmount = caloriesBurned > 0
-          ? caloriesBurned * 48 + (effectiveSessions > 0 ? effectiveSessions * 21000 : 0)
-          : (effectiveSessions > 0 ? effectiveSessions * 21000 : 0);
+        const sessCount = yearCompleted;
+        const calAmount = caloriesBurned + sessCount * 450;
         const calProg = calGoal > 0 ? Math.min(1.0, calAmount / calGoal) : 0;
-
-        const sessCount = effectiveSessions > 0 ? effectiveSessions * 12 : 0;
         const sessGoal = 100;
 
         return {
