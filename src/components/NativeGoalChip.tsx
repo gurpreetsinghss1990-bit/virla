@@ -23,7 +23,7 @@ export const NativeGoalChip = React.memo(({ label, selected, onPress, color, siz
       ]}
     >
       <NativePressable
-        rippleColor={selected ? 'rgba(5, 150, 105, 0.2)' : 'rgba(100, 116, 139, 0.15)'}
+        rippleColor={selected ? 'rgba(0, 0, 0, 0.16)' : 'rgba(0, 0, 0, 0.08)'}
         onPress={onPress}
         style={[
           styles.capsule,

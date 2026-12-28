@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, TextInput, Pressable, Alert, StyleSheet, Platform } from 'react-native';
+import { useState, useMemo } from 'react';
+import { View, Text, ScrollView, TextInput, Pressable, Alert, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Database } from '../database/Database';

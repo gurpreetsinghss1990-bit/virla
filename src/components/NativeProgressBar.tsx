@@ -1,4 +1,3 @@
-import React from 'react';
 import { View } from 'react-native';
 import { clampProgress } from './nativeProgressShared';
 import type { NativeProgressBarProps } from './nativeProgressShared';

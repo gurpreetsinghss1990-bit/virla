@@ -1,15 +1,16 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, Alert, Animated, KeyboardAvoidingView, Platform, Keyboard, Share, Linking } from 'react-native';
+import { View, Pressable, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform, Keyboard, Linking } from 'react-native';
+import { Text } from '../components/TrainerText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useBookingStore } from '../store/bookingStore';
 import { AvatarImage } from '../components/AvatarImage';
 import { useNotificationStore } from '../store/notificationStore';
 import { useWalletStore } from '../store/walletStore';
-import { Ionicons, Feather } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { requestForegroundLocationWithDisclosure } from '../utils/locationDisclosure';
-import { ScreenHeader, ConfirmationDialog } from '../components';
+import { ConfirmationDialog } from '../components';
 
 import { Database } from '../database/Database';
 import { useUserStore } from '../store/userStore';
@@ -321,7 +322,10 @@ export default function CommunicationScreen() {
       if (status !== 'granted') {
         setIsSharingLocation(false);
         setIsLocationConfirmVisible(false);
-        Alert.alert('Permission Required', 'Location permission is required to share your live location.');
+        Alert.alert('Location Permission Needed', 'Allow location access for Virla in Settings to share your live location.', [
+          { text: 'Not Now', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => { Linking.openSettings().catch(() => {}); } },
+        ]);
         return;
       }
 

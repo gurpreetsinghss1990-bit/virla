@@ -1,13 +1,13 @@
 import { Loading } from '../components/Loading';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useState, useEffect } from 'react';
-import { View, Text, Pressable, ScrollView, Alert, Platform, TextInput, Linking } from 'react-native';
+import { View, Text, Pressable, ScrollView, Alert, TextInput, Linking } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { Database, TrainerApplication, getCurrentServerTime, getISTDateInfo, SupportTicket } from '../database/Database';
-import { getBookingISTDateRange, getDisplayWorkoutTitle, normalizeDate, formatToDDMMYYYY } from '../utils/date';
+import { getBookingISTDateRange, formatToDDMMYYYY } from '../utils/date';
 import { Booking, Coach } from '../types';
 import { LuxuryCard } from '../components/LuxuryCard';
 import { supabase } from '../database/supabaseClient';
@@ -35,6 +35,9 @@ export interface EnquiryRecord {
   source: string | null;
 }
 
+type AdminTab = 'applications' | 'live' | 'locations' | 'acceptance' | 'disputes' | 'kits' | 'support' | 'enquiries';
+const ADMIN_TABS: AdminTab[] = ['applications', 'live', 'locations', 'acceptance', 'disputes', 'kits', 'support', 'enquiries'];
+
 export default function AdminPanelScreen() {
   const router = useRouter();
   const searchParams = useLocalSearchParams<{ tab?: string }>();
@@ -43,7 +46,7 @@ export default function AdminPanelScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [isAdminAuthorized, setIsAdminAuthorized] = useState<boolean | null>(null);
   
-  const [activeTab, setActiveTab] = useState<'applications' | 'live' | 'locations' | 'acceptance' | 'disputes' | 'kits' | 'support' | 'enquiries'>('applications');
+  const [activeTab, setActiveTab] = useState<AdminTab>('applications');
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>([]);
   const [isLoadingEnquiries, setIsLoadingEnquiries] = useState<boolean>(false);
   const [enquiryStatusFilter, setEnquiryStatusFilter] = useState<'all' | 'pending' | 'contacted' | 'converted' | 'closed'>('all');
@@ -111,7 +114,7 @@ export default function AdminPanelScreen() {
   };
   
   // Connect shared bookingStore
-  const { bookings, updateTimelineStatus } = useBookingStore();
+  const { adminBookings: bookings, updateTimelineStatus } = useBookingStore();
 
   const checkAdminAuth = async () => {
     const userId = Database.getCurrentUserId();
@@ -140,10 +143,21 @@ export default function AdminPanelScreen() {
   }, []);
 
   useEffect(() => {
-    if (searchParams?.tab === 'live') {
-      setActiveTab('live');
+    const tab = searchParams?.tab;
+    if (tab && ADMIN_TABS.includes(tab as AdminTab)) {
+      setActiveTab(tab as AdminTab);
     }
   }, [searchParams?.tab]);
+
+  useEffect(() => {
+    if (isAdminAuthorized !== true || activeTab !== 'live') return;
+    const syncLiveBookings = () => {
+      Database.syncBookingsOnly().then(() => useBookingStore.getState().syncFromDB());
+    };
+    syncLiveBookings();
+    const interval = setInterval(syncLiveBookings, 15000);
+    return () => clearInterval(interval);
+  }, [isAdminAuthorized, activeTab]);
 
     const loadApplications = async () => {
       if (isAdminAuthorized !== true) return;
@@ -425,20 +439,32 @@ export default function AdminPanelScreen() {
     if (isConfirmingEnquiry) return;
     setIsConfirmingEnquiry(true);
     try {
-      const { error } = await supabase
-        .from('enquiries')
-        .update({ status: 'converted' })
-        .eq('id', enquiry.id);
+      const { data, error } = await supabase.rpc('confirm_enquiry_booking', {
+        p_enquiry_id: enquiry.id,
+      });
 
       if (error) {
-        Alert.alert('Error', error.message || 'Failed to confirm the booking.');
+        const pastSlot = /in the past/i.test(error.message || '');
+        Alert.alert(
+          pastSlot ? 'Cannot confirm' : 'Error',
+          pastSlot
+            ? 'This enquiry slot has already passed. Ask the customer to rebook, then confirm the new slot.'
+            : error.message || 'Failed to confirm the booking.'
+        );
         return;
       }
 
       const updated = { ...enquiry, status: 'converted' };
       setEnquiries((prev) => prev.map((e) => (e.id === enquiry.id ? updated : e)));
       setSelectedEnquiry(updated);
-      Alert.alert('Booking Confirmed', `Payment marked as received for ${enquiry.full_name || 'this enquiry'}. Booking is confirmed.`);
+
+      const trainerName = (data as any)?.trainer_name;
+      Alert.alert(
+        'Booking Confirmed',
+        trainerName
+          ? `Payment marked as received for ${enquiry.full_name || 'this enquiry'}.\n\nSession created and assigned to ${trainerName}.`
+          : `Payment marked as received for ${enquiry.full_name || 'this enquiry'}. Session created.`
+      );
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Update failed.');
     } finally {
@@ -643,10 +669,13 @@ export default function AdminPanelScreen() {
   const pendingAppsCount = applications.filter(a => a.status === 'pending' || a.status === 'info_requested').length;
 
   // Live session analytics metrics calculation
-  const liveSessions = bookings.filter(b => {
-    const ts = (b.timelineStatus || '').toLowerCase();
-    return b.status === 'upcoming' && ts !== '' && ts !== 'booked' && ts !== 'session_closed';
-  });
+  const liveSessions = bookings
+    .filter(b => {
+      const ts = (b.timelineStatus || '').toLowerCase();
+      return b.status === 'upcoming' && ts !== '' && ts !== 'session_closed';
+    })
+    .slice()
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   
   // A session is considered delayed if it's assigned/accepted but hasn't advanced to travelling/arrived yet
   const delayedSessions = bookings.filter(b => {
@@ -1467,7 +1496,7 @@ export default function AdminPanelScreen() {
                       <>
                         {bookings
                           .slice()
-                          .reverse()
+                          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
                           .slice(0, sectionLimits.liveStream || 7)
                           .map((b) => {
                             // Determine clean latest update text based on timeline status and trainer assignment
@@ -2947,6 +2976,19 @@ export default function AdminPanelScreen() {
                       <View className="w-[48%]">
                         <Text className="text-zinc-400 text-[8px] font-black uppercase">OTP Verification</Text>
                         <Text className="text-[#101828] text-xs font-semibold mt-0.5">{otpStatus}</Text>
+                      </View>
+                    </View>
+
+                    <View className="flex-row justify-between">
+                      <View className="w-[48%]">
+                        <Text className="text-zinc-400 text-[8px] font-black uppercase">Session OTP Code</Text>
+                        <Text className="text-[#101828] text-sm font-black tracking-widest mt-0.5">{b.otp || '—'}</Text>
+                      </View>
+                      <View className="w-[48%]">
+                        <Text className="text-zinc-400 text-[8px] font-black uppercase">OTP Expiry</Text>
+                        <Text className="text-[#101828] text-xs font-semibold mt-0.5">
+                          {b.otpExpiresAt ? new Date(b.otpExpiresAt).toLocaleString() : 'Set on trainer check-in'}
+                        </Text>
                       </View>
                     </View>
 

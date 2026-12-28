@@ -1,4 +1,3 @@
-import React from 'react';
 import { Modal, Pressable, View, useColorScheme, Platform } from 'react-native';
 import type { NativeSheetProps } from './nativeSheetShared';
 

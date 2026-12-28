@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { GoalSelectionView } from '../components/GoalSelectionView';
-import { useAIWellnessStore } from '../store/aiWellnessStore';
 
 export default function SelectGoalScreen() {
   const router = useRouter();

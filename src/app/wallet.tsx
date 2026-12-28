@@ -1,4 +1,3 @@
-import React from 'react';
 import { useUserStore } from '../store/userStore';
 import CustomerWallet from '../components/wallet/CustomerWallet';
 import TrainerWallet from '../components/wallet/TrainerWallet';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TextInput, Pressable } from 'react-native';
+import { View, Text, TextInput, Pressable, Keyboard, InputAccessoryView, Platform } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { Loading } from '../../Loading';
 import { softShadow } from '../../../utils/shadows';
@@ -25,6 +25,8 @@ interface WalletTransferTabProps {
   handleTransfer: () => void;
   t: (key: string, opts?: any) => string;
 }
+
+const TRANSFER_ACCESSORY_ID = 'virlaTransferKeyboardAccessory';
 
 export const WalletTransferTab = React.memo(function WalletTransferTab({
   transferPhone,
@@ -73,21 +75,24 @@ export const WalletTransferTab = React.memo(function WalletTransferTab({
                     <Text style={{ fontFamily: 'Outfit_700Bold', letterSpacing: 0.8 }} className="text-[10px] uppercase text-slate-400 mb-1.5">
                       Recipient Phone Number
                     </Text>
-                    <View className="flex-row gap-2">
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, width: '100%' }}>
                       <View 
                         style={{
+                          flexShrink: 0,
+                          height: 46,
                           backgroundColor: '#F8FAFC',
                           borderColor: '#E2E8F0',
                           borderWidth: 1,
-                          paddingHorizontal: 14,
+                          paddingHorizontal: 10,
                           borderRadius: 12,
                           justifyContent: 'center',
+                          alignItems: 'center',
                         }}
                       >
-                        <Text style={{ fontFamily: 'Outfit_700Bold' }} className="text-slate-700 text-xs">+91</Text>
+                        <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 12, color: '#334155' }}>+91</Text>
                       </View>
                       <TextInput
-                        placeholder="Enter 10-digit mobile number"
+                        placeholder="10-digit mobile number"
                         placeholderTextColor="#94A3B8"
                         value={transferPhone}
                         onChangeText={(txt) => {
@@ -101,37 +106,52 @@ export const WalletTransferTab = React.memo(function WalletTransferTab({
                         }}
                         keyboardType="numeric"
                         maxLength={10}
+                        returnKeyType="done"
+                        inputAccessoryViewID={Platform.OS === 'ios' ? TRANSFER_ACCESSORY_ID : undefined}
+                        onSubmitEditing={() => {
+                          Keyboard.dismiss();
+                          if (transferPhone.length === 10) handleVerifyRecipient();
+                        }}
                         style={{
                           flex: 1,
+                          minWidth: 0,
+                          height: 46,
                           backgroundColor: '#FAFBFD',
                           borderColor: '#E2E8F0',
                           borderWidth: 1,
-                          paddingHorizontal: 16,
-                          paddingVertical: 12,
+                          paddingHorizontal: 12,
                           borderRadius: 12,
                           fontFamily: 'Outfit_600SemiBold',
                           fontSize: 13,
                           color: '#0F172A',
                         }}
                       />
-                      <Pressable
-                        onPress={handleVerifyRecipient}
-                        style={({ pressed }) => [
-                          {
-                            backgroundColor: '#090D16',
-                            paddingHorizontal: 16,
-                            borderRadius: 12,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            opacity: pressed ? 0.85 : 1,
-                            ...softShadow({ color: '#090D16', opacity: 0.15, radius: 6, offsetY: 2 }),
-                          },
-                        ]}
-                      >
-                        <Text style={{ fontFamily: 'Outfit_700Bold', letterSpacing: 0.6 }} className="text-white text-[11px] uppercase">
-                          Verify
-                        </Text>
-                      </Pressable>
+                      <View style={{ flexShrink: 0 }}>
+                        <Pressable onPress={handleVerifyRecipient}>
+                          {({ pressed }) => (
+                            <View
+                              style={{
+                                backgroundColor: '#E11D48',
+                                paddingHorizontal: 14,
+                                minWidth: 72,
+                                height: 46,
+                                borderRadius: 12,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                opacity: pressed ? 0.85 : 1,
+                                ...softShadow({ color: '#E11D48', opacity: 0.2, radius: 6, offsetY: 2 }),
+                              }}
+                            >
+                              <Text
+                                numberOfLines={1}
+                                style={{ fontFamily: 'Outfit_700Bold', letterSpacing: 0.6, fontSize: 12, color: '#FFFFFF' }}
+                              >
+                                VERIFY
+                              </Text>
+                            </View>
+                          )}
+                        </Pressable>
+                      </View>
                     </View>
 
                     {/* Recipient status confirmations */}
@@ -246,6 +266,12 @@ export const WalletTransferTab = React.memo(function WalletTransferTab({
                       onChangeText={(v) => setTransferAmount(clampInt(v, 6))}
                       keyboardType="numeric"
                       editable={recipientStatus === 'found'}
+                      returnKeyType="done"
+                      inputAccessoryViewID={Platform.OS === 'ios' ? TRANSFER_ACCESSORY_ID : undefined}
+                      onSubmitEditing={() => {
+                        Keyboard.dismiss();
+                        if (recipientStatus === 'found') handleTransfer();
+                      }}
                       style={{
                         backgroundColor: '#FAFBFD',
                         borderColor: '#E2E8F0',
@@ -267,26 +293,51 @@ export const WalletTransferTab = React.memo(function WalletTransferTab({
                     style={({ pressed }) => [
                       {
                         width: '100%',
+                        minHeight: 48,
                         paddingVertical: 14,
+                        paddingHorizontal: 16,
                         borderRadius: 14,
                         alignItems: 'center',
                         justifyContent: 'center',
                         marginTop: 4,
-                        backgroundColor: recipientStatus === 'found' ? '#090D16' : '#F1F5F9',
-                        opacity: pressed && recipientStatus === 'found' ? 0.88 : 1,
-                        ...(recipientStatus === 'found' ? softShadow({ color: '#090D16', opacity: 0.2, radius: 8, offsetY: 3 }) : {}),
+                        backgroundColor: '#E11D48',
+                        opacity: recipientStatus === 'found' ? (pressed ? 0.88 : 1) : 0.6,
+                        ...(recipientStatus === 'found' ? softShadow({ color: '#E11D48', opacity: 0.25, radius: 8, offsetY: 3 }) : {}),
                       },
                     ]}
                   >
                     <Text 
-                      style={{ fontFamily: 'Outfit_700Bold', letterSpacing: 0.8 }}
-                      className={`text-xs uppercase ${recipientStatus === 'found' ? 'text-white' : 'text-slate-400'}`}
+                      style={{
+                        fontFamily: 'Outfit_700Bold',
+                        letterSpacing: 0.8,
+                        color: '#FFFFFF',
+                      }}
+                      className="text-xs uppercase"
                     >
-                      Transfer Credits
+                      TRANSFER CREDITS
                     </Text>
                   </Pressable>
                 </View>
               </View>
+              {Platform.OS === 'ios' && (
+                <InputAccessoryView nativeID={TRANSFER_ACCESSORY_ID}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'flex-end',
+                      paddingHorizontal: 16,
+                      paddingVertical: 10,
+                      backgroundColor: '#F8FAFC',
+                      borderTopWidth: 1,
+                      borderTopColor: '#E2E8F0',
+                    }}
+                  >
+                    <Pressable onPress={() => Keyboard.dismiss()} hitSlop={10}>
+                      <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 14, color: '#090D16' }}>Done</Text>
+                    </Pressable>
+                  </View>
+                </InputAccessoryView>
+              )}
             </View>
   );
 });

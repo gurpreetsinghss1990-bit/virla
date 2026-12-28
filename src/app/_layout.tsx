@@ -1,10 +1,10 @@
 import { Stack, router, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Linking from 'expo-linking';
-import * as Font from 'expo-font';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { useFonts } from 'expo-font';
 import { LogBox } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PushNotificationService } from '../services/PushNotificationService';
@@ -18,7 +18,13 @@ import { useEngagementNudges } from '../hooks/useEngagementNudges';
 import { useSeasonalNotifications } from '../hooks/useSeasonalNotifications';
 import { useToastStore } from '../store/toastStore';
 import { initMetaTracking } from '../utils/metaTracking';
+import { configureGlobalInterFont } from '../utils/configureFonts';
+import { cssInterop } from 'nativewind';
+import { Image as ExpoImage } from 'expo-image';
 import '../global.css';
+
+// expo-image is not registered by NativeWind, so className (width/height/rounded) was dropped on native.
+cssInterop(ExpoImage, { className: 'style' });
 
 // Install custom alert interceptor so Alert.alert routes to clean top popup
 
@@ -32,79 +38,48 @@ LogBox.ignoreLogs([
   "ImageBackground is deprecated",
 ]);
 
-// Keep the splash screen visible while we fetch resources
-SplashScreen.preventAutoHideAsync();
+// Keep the splash screen visible while fonts and resources load.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Runtime font map: keeps fonts available over OTA updates even when the native binary predates the expo-font plugin.
+const APP_FONTS = {
+  PlaywriteCAGuides: require('../../assets/fonts/PlaywriteCAGuides-Regular.ttf'),
+  Inter_300Light: require('../../node_modules/@expo-google-fonts/inter/300Light/Inter_300Light.ttf'),
+  Inter_400Regular: require('../../node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf'),
+  Inter_500Medium: require('../../node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf'),
+  Inter_600SemiBold: require('../../node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
+  Inter_700Bold: require('../../node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf'),
+  Inter_800ExtraBold: require('../../node_modules/@expo-google-fonts/inter/800ExtraBold/Inter_800ExtraBold.ttf'),
+  Inter_900Black: require('../../node_modules/@expo-google-fonts/inter/900Black/Inter_900Black.ttf'),
+  Outfit_400Regular: require('../../node_modules/@expo-google-fonts/outfit/400Regular/Outfit_400Regular.ttf'),
+  Outfit_500Medium: require('../../node_modules/@expo-google-fonts/outfit/500Medium/Outfit_500Medium.ttf'),
+  Outfit_600SemiBold: require('../../node_modules/@expo-google-fonts/outfit/600SemiBold/Outfit_600SemiBold.ttf'),
+  Outfit_700Bold: require('../../node_modules/@expo-google-fonts/outfit/700Bold/Outfit_700Bold.ttf'),
+  Outfit_800ExtraBold: require('../../node_modules/@expo-google-fonts/outfit/800ExtraBold/Outfit_800ExtraBold.ttf'),
+  PlusJakartaSans_400Regular: require('../../node_modules/@expo-google-fonts/plus-jakarta-sans/400Regular/PlusJakartaSans_400Regular.ttf'),
+  PlusJakartaSans_500Medium: require('../../node_modules/@expo-google-fonts/plus-jakarta-sans/500Medium/PlusJakartaSans_500Medium.ttf'),
+  PlusJakartaSans_600SemiBold: require('../../node_modules/@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf'),
+  PlusJakartaSans_700Bold: require('../../node_modules/@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf'),
+};
+
+configureGlobalInterFont();
 
 export default function RootLayout() {
   useEngagementNudges();
   useSeasonalNotifications();
+  const [fontsLoaded, fontError] = useFonts(APP_FONTS);
+  const fontsReady = fontsLoaded || !!fontError;
 
   useEffect(() => {
-    // Hide splash screen immediately since we handle the premium splash layout in index.tsx
-    SplashScreen.hideAsync();
+    if (!fontsReady) return;
+    if (fontError) {
+      console.warn('[Fonts] Font preload failed, continuing with fallback:', fontError);
+    }
+    configureGlobalInterFont();
+    SplashScreen.hideAsync().catch(() => {});
 
     // Initialize Meta SDK & request iOS ATT permission
     initMetaTracking();
-
-    // Lazy load fonts asynchronously so startup/bundling is resilient and never blocks
-    (async () => {
-      try {
-        const [
-          {
-            Inter_300Light,
-            Inter_400Regular,
-            Inter_500Medium,
-            Inter_600SemiBold,
-            Inter_700Bold,
-            Inter_800ExtraBold,
-            Inter_900Black,
-          },
-          {
-            Outfit_400Regular,
-            Outfit_500Medium,
-            Outfit_600SemiBold,
-            Outfit_700Bold,
-            Outfit_800ExtraBold,
-          },
-          {
-            PlusJakartaSans_400Regular,
-            PlusJakartaSans_500Medium,
-            PlusJakartaSans_600SemiBold,
-            PlusJakartaSans_700Bold,
-          },
-          { configureGlobalInterFont },
-        ] = await Promise.all([
-          import('@expo-google-fonts/inter'),
-          import('@expo-google-fonts/outfit'),
-          import('@expo-google-fonts/plus-jakarta-sans'),
-          import('../utils/configureFonts'),
-        ]);
-
-        await Font.loadAsync({
-          PlaywriteCAGuides: require('../../assets/fonts/PlaywriteCAGuides-Regular.ttf'),
-          Inter_300Light,
-          Inter_400Regular,
-          Inter_500Medium,
-          Inter_600SemiBold,
-          Inter_700Bold,
-          Inter_800ExtraBold,
-          Inter_900Black,
-          Outfit_400Regular,
-          Outfit_500Medium,
-          Outfit_600SemiBold,
-          Outfit_700Bold,
-          Outfit_800ExtraBold,
-          PlusJakartaSans_400Regular,
-          PlusJakartaSans_500Medium,
-          PlusJakartaSans_600SemiBold,
-          PlusJakartaSans_700Bold,
-        });
-
-        configureGlobalInterFont();
-      } catch (e) {
-        console.warn('[Fonts] Lazy font loading fallback:', e);
-      }
-    })();
 
     let isMounted = true;
     let responseSubscription: any = null;
@@ -224,7 +199,10 @@ export default function RootLayout() {
         urlSubscription.remove();
       }
     };
-  }, []);
+  }, [fontsReady, fontError]);
+
+  // Keep the native splash visible until every app font is registered.
+  if (!fontsReady) return null;
 
   return (
     <AppErrorBoundary>

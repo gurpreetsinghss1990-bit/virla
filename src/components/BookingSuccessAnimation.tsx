@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, Animated, Pressable, Linking, Platform } from 'react-native';
+import { View, Text, Animated, Pressable, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Database } from '../database/Database';

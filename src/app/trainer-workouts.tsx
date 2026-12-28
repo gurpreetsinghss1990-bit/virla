@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, Alert } from 'react-native';
+import { useState } from 'react';
+import { View, Pressable, ScrollView, Alert } from 'react-native';
+import { Text } from '../components/TrainerText';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, Feather } from '@expo/vector-icons';

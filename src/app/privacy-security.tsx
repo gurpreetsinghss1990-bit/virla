@@ -1,11 +1,10 @@
 import { NativeSwitch } from '../components/NativeSwitch';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View, Text, Pressable, ScrollView, Alert, Platform, KeyboardAvoidingView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useUserProfileStore } from '../store/userProfileStore';
 import { useUserStore } from '../store/userStore';
-import { Ionicons, Feather } from '@expo/vector-icons';
 import { SignOutConfirmationModal } from '../components/SignOutConfirmationModal';
 import { ScreenHeader } from '../components/ScreenHeader';
 

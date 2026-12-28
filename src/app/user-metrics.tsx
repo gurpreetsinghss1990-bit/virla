@@ -4,16 +4,7 @@ import { View, Text, TextInput, Pressable, ScrollView, Animated, Vibration, Plat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
-import Svg, {
-  Path,
-  Circle,
-  Defs,
-  LinearGradient,
-  Stop,
-  Rect,
-} from 'react-native-svg';
-import { Ionicons, Feather } from '@expo/vector-icons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Feather } from '@expo/vector-icons';
 import { useUserStore } from '../store/userStore';
 import { Database } from '../database/Database';
 import { supabase } from '../database/supabaseClient';
@@ -91,6 +82,22 @@ const INTEREST_TOPICS: InterestTopic[] = [
   },
 ];
 
+const PLACEHOLDER_NAMES = new Set([
+  'user',
+  'guest',
+  'guest user',
+  'virla athlete',
+  'virla user',
+  'complete your profile',
+]);
+
+function isRealName(value: string | null | undefined): boolean {
+  const normalized = (value || '').trim().toLowerCase();
+  if (!normalized || PLACEHOLDER_NAMES.has(normalized)) return false;
+  if (/^\+?\d[\d\s-]{6,}$/.test(normalized)) return false;
+  return true;
+}
+
 export default function UserMetricsLandingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -100,13 +107,18 @@ export default function UserMetricsLandingScreen() {
   const totalSteps = 4;
 
   // Form State
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => {
+    const storedName = useUserStore.getState().user?.name;
+    return isRealName(storedName) ? storedName!.trim() : '';
+  });
+  const [skipNameStep] = useState(() => isRealName(useUserStore.getState().user?.name));
   const [gender, setGender] = useState<GenderType>('Male');
   const [weight, setWeight] = useState(70);
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
   const [height, setHeight] = useState(175);
   const [heightUnit, setHeightUnit] = useState<HeightUnit>('cm');
   const [age, setAge] = useState(25);
+  const [activityLevel, setActivityLevel] = useState<'Sedentary' | 'Light' | 'Moderate' | 'Active'>('Moderate');
   const [selectedInterests, setSelectedInterests] = useState<string[]>([
     'nutrition',
     'meditation',
@@ -117,24 +129,18 @@ export default function UserMetricsLandingScreen() {
   // Animations
   const contentFadeAnim = useRef(new Animated.Value(1)).current;
   const contentTranslateY = useRef(new Animated.Value(0)).current;
-  const progressAnim = useRef(new Animated.Value(1 / totalSteps)).current;
-
-  // Pre-fill user name if already partially known
-  useEffect(() => {
-    const currUser = useUserStore.getState().user;
-    if (currUser && currUser.name && currUser.name !== 'Complete your profile') {
-      setName(currUser.name);
-    }
-  }, []);
+  const effectiveTotalSteps = skipNameStep ? 3 : 4;
+  const visibleStep = skipNameStep && currentStep >= 3 ? currentStep - 1 : currentStep;
+  const progressAnim = useRef(new Animated.Value(1 / effectiveTotalSteps)).current;
 
   // Animate progress bar when currentStep changes
   useEffect(() => {
     Animated.timing(progressAnim, {
-      toValue: currentStep / totalSteps,
+      toValue: visibleStep / effectiveTotalSteps,
       duration: 350,
       useNativeDriver: false,
     }).start();
-  }, [currentStep]);
+  }, [visibleStep, effectiveTotalSteps, progressAnim]);
 
   const triggerHaptic = () => {
     if (Platform.OS !== 'web') {
@@ -185,11 +191,11 @@ export default function UserMetricsLandingScreen() {
     triggerHaptic();
 
     if (currentStep === 1) {
-      // Gender chosen -> go to Name
-      animateStepTransition(2);
+      // Gender chosen -> skip Name step if already provided (e.g. from enquiry)
+      animateStepTransition(skipNameStep ? 3 : 2);
     } else if (currentStep === 2) {
       // Name entered -> go to Weight & Height
-      if (!name.trim()) {
+      if (!isRealName(name)) {
         Alert.alert('Name Required', 'Please tell us your name to continue.');
         return;
       }
@@ -205,7 +211,9 @@ export default function UserMetricsLandingScreen() {
 
   const handleBack = () => {
     triggerHaptic();
-    if (currentStep > 1) {
+    if (currentStep === 3 && skipNameStep) {
+      animateStepTransition(1);
+    } else if (currentStep > 1) {
       animateStepTransition(currentStep - 1);
     } else {
       if (router.canGoBack()) {
@@ -220,7 +228,7 @@ export default function UserMetricsLandingScreen() {
     triggerHaptic();
     if (currentStep === 1) {
       setGender('Other');
-      animateStepTransition(2);
+      animateStepTransition(skipNameStep ? 3 : 2);
     } else if (currentStep === 4) {
       handleFinalSubmit();
     } else {
@@ -258,6 +266,7 @@ export default function UserMetricsLandingScreen() {
           age,
           height: `${height} ${heightUnit}`,
           weight: `${weight} ${weightUnit}`,
+          fitnessLevel: activityLevel,
           trainerPreference: 'no_preference',
           selectedGoals: selectedInterests,
         });
@@ -641,6 +650,45 @@ export default function UserMetricsLandingScreen() {
                         <Feather name="plus" size={16} color="#E11D48" />
                       </Pressable>
                     </View>
+                  </View>
+                </View>
+
+                {/* Activity Level Selector (saved to existing fitnessLevel for OTA compatibility) */}
+                <View className="mt-5">
+                  <Text className="text-[#111827] font-bold text-xs tracking-wide mb-2.5">
+                    Daily Activity Level
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2">
+                    {(['Sedentary', 'Light', 'Moderate', 'Active'] as const).map((lvl) => {
+                      const isSel = activityLevel === lvl;
+                      return (
+                        <Pressable
+                          key={lvl}
+                          onPress={() => {
+                            triggerHaptic();
+                            setActivityLevel(lvl);
+                          }}
+                          style={{
+                            paddingHorizontal: 14,
+                            paddingVertical: 10,
+                            borderRadius: 14,
+                            borderWidth: 1.5,
+                            borderColor: isSel ? '#E11D48' : '#E2E8F0',
+                            backgroundColor: isSel ? '#FFF1F2' : '#FFFFFF',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '700',
+                              color: isSel ? '#E11D48' : '#475569',
+                            }}
+                          >
+                            {lvl}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 </View>
 

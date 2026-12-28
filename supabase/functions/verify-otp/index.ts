@@ -204,10 +204,19 @@ Deno.serve(async (req) => {
     }
     console.log('[Edge Function] Stage B: accessToken exists (length: ' + accessToken.length + ')');
 
+    // The shipped app logs in the App Review numbers (9920827270, 9967720006)
+    // with fixed OTP 123456 and these two mock tokens; other mock tokens stay
+    // behind ALLOW_MOCK_AUTH.
+    const APP_REVIEW_MOCK_USER_IDS = new Set(['u-ej8bes2xq', 'u-lo7leg48d']);
+    const ALL_MOCK_USER_IDS = new Set(['u-testclient', 'u-testadmin', 'demo.trainer', 'u-lo7leg48d', 'u-ej8bes2xq']);
     const mockAuthEnabled = (Deno.env.get('ALLOW_MOCK_AUTH') || '').toLowerCase() === 'true';
-    if (mockAuthEnabled && accessToken.startsWith('mock-access-token-')) {
-      const mockUserId = accessToken.replace('mock-access-token-', '');
-      if (mockUserId === 'u-testclient' || mockUserId === 'u-testadmin' || mockUserId === 'demo.trainer' || mockUserId === 'u-lo7leg48d' || mockUserId === 'u-ej8bes2xq') {
+    const mockUserId = accessToken.startsWith('mock-access-token-')
+      ? accessToken.replace('mock-access-token-', '')
+      : '';
+    const mockUserAllowed = APP_REVIEW_MOCK_USER_IDS.has(mockUserId)
+      || (mockAuthEnabled && ALL_MOCK_USER_IDS.has(mockUserId));
+    if (mockUserAllowed) {
+      {
         console.log('[Edge Function] Mock authentication bypass triggered for:', mockUserId);
         
         const supabaseUrl = getEffectiveSupabaseUrl();

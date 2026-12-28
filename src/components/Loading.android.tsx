@@ -1,4 +1,3 @@
-import React from 'react';
 import { View } from 'react-native';
 import { Host, ContainedLoadingIndicator, LoadingIndicator } from '@expo/ui/jetpack-compose';
 import { resolveLoadingSize, type LoadingProps } from './loadingShared';

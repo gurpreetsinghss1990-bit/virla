@@ -1,13 +1,14 @@
 import React from 'react';
-import { View, Text, Pressable, Animated } from 'react-native';
-import Svg, { Circle, Path, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { View, Text, Pressable } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { softShadow } from '../utils/shadows';
-export type EmptyStateType = 
-  | 'no-sessions' 
-  | 'no-notifications' 
-  | 'no-progress' 
-  | 'no-bookings' 
+
+export type EmptyStateType =
+  | 'no-sessions'
+  | 'no-notifications'
+  | 'no-progress'
+  | 'no-bookings'
   | 'no-favourite-trainer'
   | 'no-messages'
   | 'no-activities';
@@ -21,160 +22,151 @@ interface EmptyStateProps {
   showCard?: boolean;
 }
 
-export function EmptyState({ type, onAction, actionText, message, title, showCard = true }: EmptyStateProps) {
-  const [scaleAnim] = React.useState(() => new Animated.Value(0.95));
-  const [opacityAnim] = React.useState(() => new Animated.Value(0));
+function renderMinimalIcon(type: EmptyStateType) {
+  const common = {
+    width: 40,
+    height: 40,
+    viewBox: '0 0 24 24',
+    fill: 'none' as const,
+    stroke: '#E11D48',
+    strokeWidth: 1.75,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  };
 
-  React.useEffect(() => {
-    Animated.parallel([
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        tension: 40,
-        friction: 7,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacityAnim, {
-        toValue: 1,
-        duration: 500,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [type, scaleAnim, opacityAnim]);
+  switch (type) {
+    case 'no-sessions':
+      // Calendar schedule icon
+      return (
+        <Svg {...common}>
+          <Rect x={3} y={4} width={18} height={18} rx={2} />
+          <Path d="M16 2v4" />
+          <Path d="M8 2v4" />
+          <Path d="M3 10h18" />
+          <Path d="M8 14h.01" />
+          <Path d="M12 14h.01" />
+          <Path d="M16 14h.01" />
+          <Path d="M8 18h.01" />
+          <Path d="M12 18h.01" />
+        </Svg>
+      );
+    case 'no-notifications':
+      return (
+        <Svg {...common} stroke="#0F172A">
+          <Path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <Path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </Svg>
+      );
+    case 'no-progress':
+      return (
+        <Svg {...common}>
+          <Path d="M3 3v18h18" />
+          <Path d="M18 17V9" />
+          <Path d="M13 17V5" />
+          <Path d="M8 17v-3" />
+        </Svg>
+      );
+    case 'no-bookings':
+      return (
+        <Svg {...common}>
+          <Path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+        </Svg>
+      );
+    case 'no-favourite-trainer':
+      return (
+        <Svg {...common}>
+          <Path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+        </Svg>
+      );
+    case 'no-messages':
+      return (
+        <Svg {...common} stroke="#0F172A">
+          <Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </Svg>
+      );
+    case 'no-activities':
+    default:
+      return (
+        <Svg {...common} stroke="#0F172A">
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M12 7v5l3 3" />
+        </Svg>
+      );
+  }
+}
 
+export function EmptyState({
+  type,
+  onAction,
+  actionText,
+  message,
+  title,
+  showCard = true,
+}: EmptyStateProps) {
   const getContent = () => {
     switch (type) {
       case 'no-sessions':
         return {
           title: 'No Active Sessions',
-          description: message || 'You do not have any training sessions scheduled. Let’s get you matched with a coach.',
-          icon: (
-            <Svg width={120} height={120} viewBox="0 0 120 120" fill="none">
-              <Defs>
-                <LinearGradient id="grad-sessions" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <Stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.8" />
-                  <Stop offset="100%" stopColor="#EC4899" stopOpacity="0.8" />
-                </LinearGradient>
-              </Defs>
-              <Circle cx={60} cy={60} r={45} fill="url(#grad-sessions)" opacity={0.15} />
-              <Circle cx={60} cy={60} r={35} fill="url(#grad-sessions)" opacity={0.25} />
-              <Path d="M45 45H75M45 60H75M45 75H65" stroke="url(#grad-sessions)" strokeWidth={3} strokeLinecap="round" />
-              <Path d="M75 75L82 82" stroke="url(#grad-sessions)" strokeWidth={3} strokeLinecap="round" />
-            </Svg>
-          ),
+          description:
+            message ||
+            'You do not have any training sessions scheduled. Let’s get you matched with a coach.',
+          icon: renderMinimalIcon('no-sessions'),
           defaultActionText: 'Schedule Session',
         };
       case 'no-notifications':
         return {
           title: 'All Caught Up',
-          description: message || 'Your notification center is clear. We’ll notify you when your coach begins travel.',
-          icon: (
-            <Svg width={120} height={120} viewBox="0 0 120 120" fill="none">
-              <Defs>
-                <LinearGradient id="grad-notifs" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <Stop offset="0%" stopColor="#3B82F6" stopOpacity="0.8" />
-                  <Stop offset="100%" stopColor="#06B6D4" stopOpacity="0.8" />
-                </LinearGradient>
-              </Defs>
-              <Circle cx={60} cy={60} r={40} fill="url(#grad-notifs)" opacity={0.15} />
-              <Path d="M60 35C51.7157 35 45 41.7157 45 50V65H75V50C75 41.7157 68.2843 35 60 35Z" stroke="url(#grad-notifs)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-              <Path d="M40 65H80" stroke="url(#grad-notifs)" strokeWidth={3} strokeLinecap="round" />
-              <Path d="M55 72C55 74.7614 57.2386 77 60 77C62.7614 77 65 74.7614 65 72" stroke="url(#grad-notifs)" strokeWidth={3} strokeLinecap="round" />
-            </Svg>
-          ),
+          description:
+            message ||
+            'Your notification center is clear. We’ll notify you when your coach begins travel.',
+          icon: renderMinimalIcon('no-notifications'),
           defaultActionText: 'Check Updates',
         };
       case 'no-progress':
         return {
           title: 'Ready to Begin?',
-          description: message || 'Complete your first wellness session to generate recovery, consistency, and calorie analytics.',
-          icon: (
-            <Svg width={120} height={120} viewBox="0 0 120 120" fill="none">
-              <Defs>
-                <LinearGradient id="grad-progress" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <Stop offset="0%" stopColor="#10B981" stopOpacity="0.8" />
-                  <Stop offset="100%" stopColor="#3B82F6" stopOpacity="0.8" />
-                </LinearGradient>
-              </Defs>
-              <Circle cx={60} cy={60} r={40} fill="url(#grad-progress)" opacity={0.15} />
-              <Rect x={48} y={65} width={6} height={15} rx={3} fill="url(#grad-progress)" />
-              <Rect x={57} y={50} width={6} height={30} rx={3} fill="url(#grad-progress)" />
-              <Rect x={66} y={35} width={6} height={45} rx={3} fill="url(#grad-progress)" />
-            </Svg>
-          ),
-          defaultActionText: 'Book Now',
+          description:
+            message ||
+            'Complete your first wellness session to generate recovery, consistency, and calorie analytics.',
+          icon: renderMinimalIcon('no-progress'),
+          defaultActionText: 'Start Tracking',
         };
       case 'no-bookings':
         return {
-          title: 'No Bookings Found',
-          description: message || 'You do not have any sessions in this category. Let’s set up your next concierge training.',
-          icon: (
-            <Svg width={120} height={120} viewBox="0 0 120 120" fill="none">
-              <Defs>
-                <LinearGradient id="grad-bookings" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <Stop offset="0%" stopColor="#F59E0B" stopOpacity="0.8" />
-                  <Stop offset="100%" stopColor="#EF4444" stopOpacity="0.8" />
-                </LinearGradient>
-              </Defs>
-              <Circle cx={60} cy={60} r={40} fill="url(#grad-bookings)" opacity={0.15} />
-              <Rect x={45} y={45} width={30} height={30} rx={5} stroke="url(#grad-bookings)" strokeWidth={3} />
-              <Path d="M52 40V48M68 40V48" stroke="url(#grad-bookings)" strokeWidth={3} strokeLinecap="round" />
-            </Svg>
-          ),
-          defaultActionText: 'Book Session',
+          title: 'No Bookings Yet',
+          description:
+            message ||
+            'Book your first private home training session to get started on your wellness journey.',
+          icon: renderMinimalIcon('no-bookings'),
+          defaultActionText: 'Book Now',
         };
       case 'no-favourite-trainer':
         return {
-          title: 'No Favorite Coaches',
-          description: message || 'You haven’t favorited any coaches yet. Tap the heart on a coach’s profile to save them.',
-          icon: (
-            <Svg width={120} height={120} viewBox="0 0 120 120" fill="none">
-              <Defs>
-                <LinearGradient id="grad-heart" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <Stop offset="0%" stopColor="#EF4444" stopOpacity="0.8" />
-                  <Stop offset="100%" stopColor="#EC4899" stopOpacity="0.8" />
-                </LinearGradient>
-              </Defs>
-              <Circle cx={60} cy={60} r={40} fill="url(#grad-heart)" opacity={0.15} />
-              <Path d="M60 47.35C57.65 44.5 53.65 43 49.65 43C42.45 43 37.15 48.3 37.15 55.5C37.15 63.8 45.15 71 60 81.35C74.85 71 82.85 63.8 82.85 55.5C82.85 48.3 77.55 43 70.35 43C66.35 43 62.35 44.5 60 47.35Z" fill="url(#grad-heart)" />
-            </Svg>
-          ),
-          defaultActionText: 'Browse Coaches',
+          title: 'No Favorite Trainers',
+          description:
+            message ||
+            'You have not trained with any coaches yet. Book a session to unlock favorite trainer selection.',
+          icon: renderMinimalIcon('no-favourite-trainer'),
+          defaultActionText: 'Explore Coaches',
         };
       case 'no-messages':
         return {
-          title: 'No Messages Yet',
-          description: message || 'You don’t have any chat threads active. Contact your coach from the session details page.',
-          icon: (
-            <Svg width={120} height={120} viewBox="0 0 120 120" fill="none">
-              <Defs>
-                <LinearGradient id="grad-msgs" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <Stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.8" />
-                  <Stop offset="100%" stopColor="#3B82F6" stopOpacity="0.8" />
-                </LinearGradient>
-              </Defs>
-              <Circle cx={60} cy={60} r={40} fill="url(#grad-msgs)" opacity={0.15} />
-              <Path d="M40 45H80V67.5C80 71.6421 76.6421 75 72.5 75H52.5L40 85V45Z" stroke="url(#grad-msgs)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-            </Svg>
-          ),
-          defaultActionText: 'Go Back',
+          title: 'No Active Messages',
+          description:
+            message ||
+            'When you book a session, you can directly message or call your assigned trainer here.',
+          icon: renderMinimalIcon('no-messages'),
+          defaultActionText: 'Find a Coach',
         };
       case 'no-activities':
+      default:
         return {
-          title: 'No Activity Found',
-          description: message || 'You haven’t completed any booking sessions or wallet purchases yet.',
-          icon: (
-            <Svg width={120} height={120} viewBox="0 0 120 120" fill="none">
-              <Defs>
-                <LinearGradient id="grad-acts" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <Stop offset="0%" stopColor="#EC4899" stopOpacity="0.8" />
-                  <Stop offset="100%" stopColor="#F59E0B" stopOpacity="0.8" />
-                </LinearGradient>
-              </Defs>
-              <Circle cx={60} cy={60} r={40} fill="url(#grad-acts)" opacity={0.15} />
-              <Path d="M45 60L55 70L75 50" stroke="url(#grad-acts)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-            </Svg>
-          ),
-          defaultActionText: 'Explore App',
+          title: 'No Activities Found',
+          description:
+            message || 'Check back later for new workouts, sessions, or community milestones.',
+          icon: renderMinimalIcon('no-activities'),
+          defaultActionText: 'Explore',
         };
     }
   };
@@ -182,49 +174,59 @@ export function EmptyState({ type, onAction, actionText, message, title, showCar
   const content = getContent();
 
   return (
-    <Animated.View 
+    <View
       style={[
-        {
-          width: '100%',
-          opacity: opacityAnim,
-          transform: [{ scale: scaleAnim }],
-        },
-        showCard ? {
-          ...softShadow({ color: '#101828', opacity: 0.05, radius: 8, offsetY: 2 }),
-        } : undefined,
+        { width: '100%', marginTop: 48, marginBottom: 24 },
+        showCard
+          ? softShadow({ color: '#101828', opacity: 0.05, radius: 8, offsetY: 2 })
+          : undefined,
       ]}
       className={`${
-        showCard 
-          ? 'bg-white border border-[#E5E7EB] p-8 rounded-[32px]' 
-          : 'py-10 px-4'
+        showCard ? 'bg-white border border-[#E2E8F0] p-8 rounded-2xl' : 'py-10 px-4'
       } items-center justify-center w-full`}
     >
       <View className="mb-4 items-center justify-center">{content.icon}</View>
-      <Text 
-        style={{ textAlign: 'center', alignSelf: 'center' }} 
-        className="text-[#111827] text-lg font-black tracking-tight text-center w-full"
+      <Text
+        style={{
+          fontFamily: 'Outfit_700Bold',
+          fontSize: 18,
+          color: '#0F172A',
+          textAlign: 'center',
+          alignSelf: 'center',
+        }}
+        className="tracking-tight text-center w-full"
       >
         {title || content.title}
       </Text>
-      <Text 
-        style={{ textAlign: 'center', alignSelf: 'center', maxWidth: 300 }} 
-        className="text-[#6B7280] text-xs font-semibold leading-relaxed text-center mt-2 px-2"
+      <Text
+        style={{
+          fontFamily: 'Outfit_400Regular',
+          fontSize: 13,
+          lineHeight: 20,
+          color: '#64748B',
+          textAlign: 'center',
+          alignSelf: 'center',
+          maxWidth: 300,
+        }}
+        className="text-center mt-2 px-2"
       >
         {message || content.description}
       </Text>
       {onAction && (
         <Pressable
           onPress={onAction}
-          className="mt-6 bg-[#111827] px-6 py-3.5 rounded-2xl"
-          style={{
-            ...softShadow({ color: '#111827', opacity: 0.05, radius: 2, offsetY: 1 }),
-          }}
+          android_ripple={{ color: 'rgba(255, 255, 255, 0.2)' }}
+          className="mt-6 bg-[#0F172A] px-6 py-3.5 rounded-full"
+          style={softShadow({ color: '#0F172A', opacity: 0.1, radius: 4, offsetY: 2 })}
         >
-          <Text className="text-white text-xs font-extrabold tracking-wide uppercase">
+          <Text
+            style={{ fontFamily: 'Outfit_700Bold', fontSize: 12, letterSpacing: 1 }}
+            className="text-white uppercase"
+          >
             {actionText || content.defaultActionText}
           </Text>
         </Pressable>
       )}
-    </Animated.View>
+    </View>
   );
 }

@@ -1,6 +1,5 @@
-import { Loading } from '../../components/Loading';
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View, Text, Pressable, TextInput, Alert, Linking, Share, Platform, ScrollView } from 'react-native';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { View, Text, Pressable, Alert, Linking, Share, Platform } from 'react-native';
 import Animated, { useSharedValue, useAnimatedScrollHandler, useAnimatedStyle, interpolate, Extrapolation, runOnJS } from 'react-native-reanimated';
 import { InteractionManager } from '../../utils/interactionManager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -14,12 +13,10 @@ import { Database } from '../../database/Database';
 import { syncAllDomainStores } from '../../store/syncAllStores';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient, Stop, Rect, Path } from 'react-native-svg';
-import { ScreenHeader } from '../../components/ScreenHeader';
 import { formatToDDMMYYYY } from '../../utils/date';
 import { supabase } from '../../database/supabaseClient';
 import { t } from '../../utils/i18n';
 import { PayPhiService } from '../../services/payphiService';
-import { clampInt } from '../../utils/inputSafety';
 
 import { softShadow } from '../../utils/shadows';
 import { WalletTransferModal } from './customer/WalletTransferModal';
@@ -27,6 +24,7 @@ import { WalletLedgerTab } from './customer/WalletLedgerTab';
 import { WalletTabBar } from './customer/WalletTabBar';
 import { WalletOverviewTab } from './customer/WalletOverviewTab';
 import { WalletTransferTab } from './customer/WalletTransferTab';
+import { KeyboardLift } from './KeyboardLift';
 export default function WalletScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -539,6 +537,8 @@ export default function WalletScreen() {
         showsVerticalScrollIndicator={false}
         bounces={activeTab !== 'ledger'}
         overScrollMode={activeTab === 'ledger' ? 'never' : 'always'}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         className="flex-1 px-4 pt-0"
         contentContainerStyle={{ 
           paddingTop: insets.top + 58,
@@ -934,26 +934,28 @@ export default function WalletScreen() {
 
           {/* Tab 2: P2P Transfer */}
           {activeTab === 'transfer' && (
-            <WalletTransferTab
-              transferPhone={transferPhone}
-              setTransferPhone={setTransferPhone}
-              transferAmount={transferAmount}
-              setTransferAmount={setTransferAmount}
-              recipientName={recipientName}
-              setRecipientName={setRecipientName}
-              recipientStatus={recipientStatus}
-              setRecipientStatus={setRecipientStatus}
-              isInviteSent={isInviteSent}
-              setIsInviteSent={setIsInviteSent}
-              handleVerifyRecipient={handleVerifyRecipient}
-              handleInviteWhatsApp={handleInviteWhatsApp}
-              handleShareMoreOptions={handleShareMoreOptions}
-              creditBalance={creditBalance}
-              isEliteUser={isEliteUser}
-              renderExpirySection={renderExpirySection}
-              handleTransfer={handleTransfer}
-              t={t}
-            />
+            <KeyboardLift style={{ width: '100%' }}>
+              <WalletTransferTab
+                transferPhone={transferPhone}
+                setTransferPhone={setTransferPhone}
+                transferAmount={transferAmount}
+                setTransferAmount={setTransferAmount}
+                recipientName={recipientName}
+                setRecipientName={setRecipientName}
+                recipientStatus={recipientStatus}
+                setRecipientStatus={setRecipientStatus}
+                isInviteSent={isInviteSent}
+                setIsInviteSent={setIsInviteSent}
+                handleVerifyRecipient={handleVerifyRecipient}
+                handleInviteWhatsApp={handleInviteWhatsApp}
+                handleShareMoreOptions={handleShareMoreOptions}
+                creditBalance={creditBalance}
+                isEliteUser={isEliteUser}
+                renderExpirySection={renderExpirySection}
+                handleTransfer={handleTransfer}
+                t={t}
+              />
+            </KeyboardLift>
           )}
 
           {/* Tab 3: Ledger Audit */}

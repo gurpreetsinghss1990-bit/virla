@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { useEffect } from 'react';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import Svg, { Path, Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,9 @@ import { bootstrapApp } from '../utils/bootstrap';
 
 export default function SplashScreen() {
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
+  const wordmarkAvailable = screenWidth - 24 * 2 - 8 - 44 - 12;
+  const wordmarkScale = Math.min(1, Math.max(0.6, wordmarkAvailable / 160));
 
   // 🚀 100% UI Thread Reanimated Shared Values
   const screenFade = useSharedValue(0);
@@ -265,9 +268,27 @@ export default function SplashScreen() {
           {/* Brand Lockup: VIRLA Wordmark + Crimson Spark */}
           <View style={styles.brandRow}>
             {/* VIRLA Wordmark with exact geometric spacing */}
-            <Text style={styles.virlaWordmark}>
-              VIRLA
-            </Text>
+            <View
+              style={[styles.wordmarkRow, { marginLeft: 10 * wordmarkScale }]}
+              accessible
+              accessibilityLabel="VIRLA"
+            >
+              {['V', 'I', 'R', 'L', 'A'].map((letter, index, letters) => (
+                <Text
+                  key={`${letter}-${index}`}
+                  style={[
+                    styles.virlaWordmark,
+                    {
+                      fontSize: 38 * wordmarkScale,
+                      marginRight: index < letters.length - 1 ? 10 * wordmarkScale : 0,
+                    },
+                  ]}
+                  allowFontScaling={false}
+                >
+                  {letter}
+                </Text>
+              ))}
+            </View>
 
             {/* Signature Radiant Crimson Spark */}
             <View style={styles.sparkContainer}>
@@ -386,12 +407,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  wordmarkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   virlaWordmark: {
     fontFamily: 'PlusJakartaSans_700Bold',
-    fontSize: 44,
+    fontSize: 38,
     color: '#0F172A',
-    letterSpacing: 12,
-    marginLeft: 12, // compensates letterSpacing on right
   },
   sparkContainer: {
     position: 'relative',

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Pressable, Platform, ViewStyle, StyleProp } from 'react-native';
+import { Pressable, Platform, ViewStyle, StyleProp } from 'react-native';
 
 import { softShadow } from '../utils/shadows';
 interface NativeOverviewCardProps {

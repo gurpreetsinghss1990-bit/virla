@@ -1,7 +1,7 @@
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, BackHandler, Platform, ScrollView, Text, Pressable, View } from 'react-native';
 import AnimatedReanimated, {
   useSharedValue,
@@ -21,8 +21,25 @@ import { PayPhiService } from '../services/payphiService';
 import { useUserStore } from '../store/userStore';
 import { useWalletStore } from '../store/walletStore';
 import { PlanCard, type Plan } from '../components/PlanCard';
+import { supabase } from '../database/supabaseClient';
+import { Database } from '../database/Database';
+import { refreshSessionToken } from '../services/DeviceSession';
 
 import { softShadow } from '../utils/shadows';
+
+const FIRST_SESSION_OFFER: Partial<Plan> = {
+  price: '₹749',
+  originalPrice: '₹1,499',
+  savings: '50% off for the 1st order',
+  gstText: '₹749 + 5% GST',
+  gstVal: '₹37',
+  amountVal: '₹749',
+  finalPrice: '₹786',
+  badge: '1ST BOOKING 50% OFF',
+};
+
+const withFirstSessionOffer = (plans: Plan[], eligible: boolean): Plan[] =>
+  plans.map((plan) => (plan.id === 'plan-ind-1' && eligible ? { ...plan, ...FIRST_SESSION_OFFER } : plan));
 const PLANS: Plan[] = [
   // Individual Plans (1 Person) - Image 1000080404.jpg
   // 8-Session Pack placed at the TOP as requested
@@ -229,13 +246,77 @@ export default function MembershipScreen() {
   const insets = useSafeAreaInsets();
   const footerInset = Math.max((insets.bottom || 0) + (Platform.OS === 'android' ? 24 : 8), Platform.OS === 'android' ? 36 : 14);
   const { creditBalance } = useWalletStore();
+  const { user } = useUserStore();
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [activeCategory, setActiveCategory] = useState<'individual' | 'couple'>('individual');
+  const [plans, setPlans] = useState<Plan[]>(() =>
+    withFirstSessionOffer(
+      PLANS,
+      Boolean(user?.id) && Database.getProfile(user.id)?.firstSessionDiscountUsed !== true
+    )
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let mounted = true;
+      const fetchPlans = async () => {
+        const profile = user?.id ? Database.getProfile(user.id) : null;
+        const eligible = Boolean(user?.id) && profile?.firstSessionDiscountUsed !== true;
+        const requestPlans = () =>
+          supabase.rpc('get_pricing_plans_for_user', { p_user_id: user?.id || null });
+
+        try {
+          let { data, error } = await requestPlans();
+
+          const shownSinglePrice = Array.isArray(data)
+            ? data.find((row: any) => row.id === 'plan-ind-1')?.price
+            : null;
+          if (user?.id && eligible && (error || shownSinglePrice === '₹1,499')) {
+            if (await refreshSessionToken(user.id)) {
+              ({ data, error } = await requestPlans());
+            }
+          }
+
+          if (!error && data && data.length > 0 && mounted) {
+            const mapped: Plan[] = data.map((row: any) => ({
+              id: row.id,
+              name: row.name,
+              credits: row.credits,
+              price: row.price,
+              originalPrice: row.original_price ?? undefined,
+              savings: row.savings ?? undefined,
+              gstText: row.gst_text,
+              gstVal: row.gst_val,
+              amountVal: row.amount_val,
+              finalPrice: row.final_price,
+              perSessionText: row.per_session_text,
+              idealFor: row.ideal_for,
+              bulletPoints: Array.isArray(row.bullet_points) ? row.bullet_points : [],
+              badge: row.badge ?? undefined,
+              ribbon: row.ribbon ?? undefined,
+              category: row.category,
+              isHighlighted: Boolean(row.is_highlighted),
+            }));
+            setPlans(mapped);
+          } else if (mounted) {
+            setPlans(withFirstSessionOffer(PLANS, eligible));
+          }
+        } catch (err) {
+          console.warn('[Membership] Failed to fetch pricing_plans from backend:', err);
+          if (mounted) setPlans(withFirstSessionOffer(PLANS, eligible));
+        }
+      };
+      fetchPlans();
+      return () => {
+        mounted = false;
+      };
+    }, [user?.id])
+  );
 
   const activePlans = useMemo(() => {
-    return PLANS.filter((p) => p.category === activeCategory);
-  }, [activeCategory]);
+    return plans.filter((p) => p.category === activeCategory);
+  }, [activeCategory, plans]);
 
   // Selection states - null initially, user selects manually
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
@@ -730,7 +811,7 @@ export default function MembershipScreen() {
               <Text className="text-zinc-300 text-[10px]">•</Text>
               <Text className="text-zinc-400 text-[11px] font-normal">Price:</Text>
               <Text style={{ color: '#E11D48' }} className="text-[13.5px] font-black tracking-tight">
-                {selectedPlan.price}
+                {selectedPlan.gstText || `${selectedPlan.price} + 5% GST`}
               </Text>
             </View>
           </View>

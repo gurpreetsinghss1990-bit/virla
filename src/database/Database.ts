@@ -6,6 +6,7 @@ import { calculateDistanceKm, trainerServiceRadiusKm } from '../utils/distance';
 import { cleanMultiline, INPUT_LIMITS } from '../utils/inputSafety';
 import { parseBookingAddress } from '../utils/LocationParser';
 import { setClientUserId, supabase } from './supabaseClient';
+import type { AIWellnessPlan } from '../store/aiWellnessStore';
 
 // Columns a normal client may write on its own row. Anything else (role
 // escalation, status, password_hash, credits) is server owned.
@@ -148,6 +149,7 @@ export interface UserProfile {
   city: string;
   memberSince: string;
   selectedGoals: string[];
+  firstSessionDiscountUsed?: boolean;
   homeAddress?: string;
   homeLatitude?: number;
   homeLongitude?: number;
@@ -361,6 +363,7 @@ export function mapUserProfile(row: any): UserProfile {
     city: row.city || '',
     memberSince: row.member_since || '',
     selectedGoals: row.selected_goals || [],
+    firstSessionDiscountUsed: row.first_session_discount_used === true,
     homeAddress: row.home_address || '',
     homeLatitude: row.home_latitude !== null && row.home_latitude !== undefined ? Number(row.home_latitude) : undefined,
     homeLongitude: row.home_longitude !== null && row.home_longitude !== undefined ? Number(row.home_longitude) : undefined,
@@ -1998,6 +2001,105 @@ class DatabaseClient {
     setClientUserId(id);
   }
 
+  async saveAIWellnessPlan(userId: string, plan: AIWellnessPlan): Promise<boolean> {
+    const payload = {
+      user_id: userId,
+      age: String(plan.age ?? ''),
+      gender: String(plan.gender ?? ''),
+      height: String(plan.height ?? ''),
+      weight: String(plan.weight ?? ''),
+      fitness_goal: String(plan.fitnessGoal ?? ''),
+      activity_level: String(plan.activityLevel ?? ''),
+      workout_frequency: String(plan.workoutFrequency ?? ''),
+      preferred_duration: String(plan.preferredDuration ?? ''),
+      wakeup_time: String(plan.wakeupTime ?? ''),
+      sleep_time: String(plan.sleepTime ?? ''),
+      lifestyle: Array.isArray(plan.lifestyle) ? plan.lifestyle : [],
+      food_preference: String(plan.foodPreference ?? ''),
+      diet_restrictions: Array.isArray(plan.dietRestrictions) ? plan.dietRestrictions : [],
+      medical_conditions: Array.isArray(plan.medicalConditions) ? plan.medicalConditions : [],
+      water_intake: String(plan.waterIntake ?? ''),
+      supplements: Array.isArray(plan.supplements) ? plan.supplements : [],
+      daily_calories: Number(plan.dailyCalories) || 0,
+      protein_target: Number(plan.proteinTarget) || 0,
+      carb_target: Number(plan.carbTarget) || 0,
+      fat_target: Number(plan.fatTarget) || 0,
+      hydration_goal: String(plan.hydrationGoal ?? ''),
+      meal_timing: String(plan.mealTiming ?? ''),
+      breakfast_suggestions: Array.isArray(plan.breakfastSuggestions) ? plan.breakfastSuggestions : [],
+      lunch_suggestions: Array.isArray(plan.lunchSuggestions) ? plan.lunchSuggestions : [],
+      dinner_suggestions: Array.isArray(plan.dinnerSuggestions) ? plan.dinnerSuggestions : [],
+      snack_suggestions: Array.isArray(plan.snackSuggestions) ? plan.snackSuggestions : [],
+      workout_recommendation: String(plan.workoutRecommendation ?? ''),
+      daily_step_goal: Number(plan.dailyStepGoal) || 0,
+      sleep_recommendation: String(plan.sleepRecommendation ?? ''),
+      recovery_advice: String(plan.recoveryAdvice ?? ''),
+      weekly_progress_goals: Array.isArray(plan.weeklyProgressGoals) ? plan.weeklyProgressGoals : [],
+      generated_at: Number(plan.generatedAt) || Date.now(),
+      updated_at: new Date().toISOString(),
+    };
+
+    const { error } = await supabase
+      .from('ai_wellness_plans')
+      .upsert(payload, { onConflict: 'user_id' });
+
+    if (error) {
+      console.warn('[Database] saveAIWellnessPlan failed:', error.message);
+      return false;
+    }
+    return true;
+  }
+
+  async getAIWellnessPlan(userId: string): Promise<AIWellnessPlan | null> {
+    const { data, error } = await supabase
+      .from('ai_wellness_plans')
+      .select('*')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (error) {
+      console.warn('[Database] getAIWellnessPlan failed:', error.message);
+      return null;
+    }
+    if (!data) return null;
+
+    const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
+    return {
+      age: String(data.age ?? ''),
+      gender: String(data.gender ?? ''),
+      height: String(data.height ?? ''),
+      weight: String(data.weight ?? ''),
+      fitnessGoal: String(data.fitness_goal ?? ''),
+      activityLevel: String(data.activity_level ?? ''),
+      workoutFrequency: String(data.workout_frequency ?? ''),
+      preferredDuration: String(data.preferred_duration ?? ''),
+      wakeupTime: String(data.wakeup_time ?? ''),
+      sleepTime: String(data.sleep_time ?? ''),
+      lifestyle: list(data.lifestyle),
+      foodPreference: String(data.food_preference ?? ''),
+      dietRestrictions: list(data.diet_restrictions),
+      medicalConditions: list(data.medical_conditions),
+      waterIntake: String(data.water_intake ?? ''),
+      supplements: list(data.supplements),
+      dailyCalories: Number(data.daily_calories) || 0,
+      proteinTarget: Number(data.protein_target) || 0,
+      carbTarget: Number(data.carb_target) || 0,
+      fatTarget: Number(data.fat_target) || 0,
+      hydrationGoal: String(data.hydration_goal ?? ''),
+      mealTiming: String(data.meal_timing ?? ''),
+      breakfastSuggestions: list(data.breakfast_suggestions),
+      lunchSuggestions: list(data.lunch_suggestions),
+      dinnerSuggestions: list(data.dinner_suggestions),
+      snackSuggestions: list(data.snack_suggestions),
+      workoutRecommendation: String(data.workout_recommendation ?? ''),
+      dailyStepGoal: Number(data.daily_step_goal) || 0,
+      sleepRecommendation: String(data.sleep_recommendation ?? ''),
+      recoveryAdvice: String(data.recovery_advice ?? ''),
+      weeklyProgressGoals: list(data.weekly_progress_goals),
+      generatedAt: Number(data.generated_at) || 0,
+    };
+  }
+
   // Profile Operations
   getProfile(userId: string): UserProfile | null {
     const profile = this.schema.profiles.find(p => p.userId === userId) || null;
@@ -2447,16 +2549,20 @@ class DatabaseClient {
     }, 0);
   }
 
-  getBookings(userId: string): Booking[] {
+  getBookings(userId: string, includeAdminAll = false): Booking[] {
     const userObj = this.schema.users.find(u => u.id === userId);
-    const isWildcard =
+    const isAdmin =
       userId === 'u-testadmin' ||
-      userId === 'u-testclient' ||
-      userId?.startsWith('u-test') ||
       userObj?.role === 'admin' ||
       userObj?.phone?.includes('1234567891');
 
-    if (isWildcard || (userObj && userObj.role === 'admin')) {
+    if (isAdmin) {
+      if (includeAdminAll) return this.schema.bookings;
+      return this.schema.bookings.filter(b => b.clientId === userId || b.trainerId === userId || b.id.includes(userId));
+    }
+
+    const isWildcard = userId === 'u-testclient' || userId?.startsWith('u-test');
+    if (isWildcard) {
       return this.schema.bookings;
     }
     if (userObj && userObj.role === 'trainer') {
@@ -2478,7 +2584,10 @@ class DatabaseClient {
       await supabase.rpc('expire_stale_bookings');
       await supabase.rpc('expire_stale_acceptances');
       await supabase.rpc('apply_auto_acceptances');
-      const { data, error } = await supabase.from('bookings').select('*');
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .order('request_created_at', { ascending: false, nullsFirst: false });
       if (data && !error) {
         this.schema.bookings = data.map(mapBooking).filter((b: Booking) => !b.isInvalidData);
         this.runBackgroundSyncChecks();
@@ -2495,7 +2604,10 @@ class DatabaseClient {
     if (this.isSyncingBookings) return false;
     this.isSyncingBookings = true;
     try {
-      const { data, error } = await supabase.from('bookings').select('*');
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .order('request_created_at', { ascending: false, nullsFirst: false });
       if (data && !error) {
         const mapped = data.map(mapBooking).filter((b: Booking) => !b.isInvalidData);
         // Only trigger store/save if something actually changed
@@ -3388,7 +3500,7 @@ requested assignment: Reassignment attempt via ${trainer?.action || 'timeout'}`)
 
   // Invoices & Purchases
   getLedgerTransactions(userId: string): Invoice[] {
-    return this.schema.credit_transactions.filter(t => t.userId === userId);
+    return this.schema.credit_transactions.filter(t => t.userId === userId && t.status === 'paid');
   }
 
   addLedgerTransaction(userId: string, tx: Invoice): void {

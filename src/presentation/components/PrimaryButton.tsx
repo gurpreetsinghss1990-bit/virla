@@ -1,5 +1,5 @@
 import { Loading } from '../../components/Loading';
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Animated, Pressable, Text, View, StyleSheet } from 'react-native';
 import Svg, { Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 

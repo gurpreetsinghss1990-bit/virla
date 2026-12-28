@@ -10,12 +10,12 @@ import { FitnessGoalsModal } from '../../components/FitnessGoalsModal';
 import { NativeAlertDialog } from '../../components/NativeAlertDialog';
 import { NativeSingleChoiceDialog } from '../../components/NativeSingleChoiceDialog';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View, Text, TextInput, Alert, Platform, KeyboardAvoidingView, BackHandler, Pressable, StyleSheet } from 'react-native';
+import { View, TextInput, Alert, Platform, KeyboardAvoidingView, BackHandler, Pressable, StyleSheet, Linking } from 'react-native';
+import { Text } from '../../components/TrainerText';
 import { InteractionManager } from '../../utils/interactionManager';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Svg, { Path, Defs, LinearGradient, RadialGradient, Stop, Rect } from 'react-native-svg';
 import { useUserStore } from '../../store/userStore';
 import { useMembershipStore } from '../../store/membershipStore';
@@ -33,7 +33,7 @@ import { formatToDDMMYYYY } from '../../utils/date';
 import { Image as ExpoImage } from 'expo-image';
 import { resolveAvatarSource } from '../../components/AvatarImage';
 import { uploadAvatarToStorage } from '../../utils/uploadAvatar';
-import { digitsOnly, cleanEmail, cleanIfsc, cleanUpi, isValidPhone, isValidEmail, isValidIfsc, isValidUpi } from '../../utils/inputSafety';
+import { digitsOnly, cleanEmail, cleanIfsc, cleanUpi, isValidEmail, isValidIfsc, isValidUpi } from '../../utils/inputSafety';
 
 const ALL_FITNESS_GOALS = [
   'Weight Loss',
@@ -159,27 +159,26 @@ export default function ProfileScreen() {
     };
   }, []);
 
-  const checkApplicationStatus = async () => {
-    const userPhone = profile.mobile;
-    if (userPhone) {
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const userPhone = profile.mobile;
+      if (!userPhone) return;
       try {
         const userApp = await Database.fetchTrainerApplicationByPhone(userPhone);
-        if (userApp) {
-          setHasApplied(true);
-          setUserApplication(userApp);
-        } else {
-          setHasApplied(false);
-          setUserApplication(null);
-        }
-      } catch (e) {}
-    }
-  };
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      checkApplicationStatus();
+        if (cancelled) return;
+        setHasApplied(Boolean(userApp));
+        setUserApplication(userApp || null);
+      } catch {
+        if (cancelled) return;
+        setHasApplied(false);
+        setUserApplication(null);
+      }
     }, 0);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [profile.mobile]);
 
   // Client Profile Edit modal visibility (form state isolated inside ClientEditProfileSheet)
@@ -323,7 +322,9 @@ export default function ProfileScreen() {
     if (coach && coach.bankDetails) {
       parsedBankDetails = JSON.parse(coach.bankDetails);
     }
-  } catch (e) {}
+  } catch {
+    // Keep empty bank details when stored JSON is malformed.
+  }
 
   const [isEditingTrainer, setIsEditingTrainer] = useState(false);
 
@@ -534,7 +535,10 @@ export default function ProfileScreen() {
         'VIRLA uses your location while the app is in use to set your service area and address.'
       );
       if (status !== 'granted') {
-        Alert.alert('Permission Denied', 'Location permission is required.');
+        Alert.alert('Location Permission Needed', 'Allow location access for Virla in Settings to use your current location.', [
+          { text: 'Not Now', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => { Linking.openSettings().catch(() => {}); } },
+        ]);
         setIsSearchingLocation(false);
         return;
       }
@@ -846,8 +850,8 @@ export default function ProfileScreen() {
               overScrollMode="never"
               scrollEventThrottle={16}
               decelerationRate={0.96}
-              bounces={true}
-              alwaysBounceVertical={true}
+              bounces={false}
+              alwaysBounceVertical={false}
               onScroll={(e) => {
                 const collapsed = e.nativeEvent.contentOffset.y > 60;
                 if (collapsed !== isHeaderCollapsed) setIsHeaderCollapsed(collapsed);

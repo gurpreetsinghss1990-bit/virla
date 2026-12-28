@@ -1,19 +1,28 @@
-import React, { useState, useEffect, useMemo, useTransition } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { View, Text, Pressable, Platform, Alert } from 'react-native';
+import { View, Pressable, Platform } from 'react-native';
+import { Text } from '../../components/TrainerText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBookingStore } from '../../store/bookingStore';
 import { BookingCard } from '../../components/BookingCard';
-import { EmptyState } from '../../components/EmptyState';
-import { SkeletonLoader } from '../../components/SkeletonLoader';
 import { useUserStore } from '../../store/userStore';
 import { Database, getCurrentServerTime, getISTDateInfo, SupportTicket } from '../../database/Database';
 import { syncAllDomainStores } from '../../store/syncAllStores';
 import { useCoachStore, generateMonthlySlots } from '../../store/coachStore';
 import { normalizeDate, canonicalizeTimeRange, formatToDDMMYYYY, getBookingISTDateRange } from '../../utils/date';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import AnimatedReanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
+import AnimatedReanimated, {
+  Easing,
+  Extrapolation,
+  interpolate,
+  ReduceMotion,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { Booking } from '../../types';
 import { RaiseSupportTicketModal } from '../../components/RaiseSupportTicketModal';
 import { SupportChatModal } from '../../components/SupportChatModal';
@@ -123,6 +132,78 @@ const isSlotVisibleForTrainer = (
   return slotStart.getTime() > cutoffTime.getTime();
 };
 
+const TRAINER_FEED_PAGE_SIZE = 5;
+const TRAINER_HISTORY_PAGE_SIZE = 4;
+const MONTH_NAV_SPRING = {
+  damping: 13,
+  stiffness: 340,
+  mass: 0.55,
+  reduceMotion: ReduceMotion.Never,
+};
+
+function MonthNavButton({
+  direction,
+  onPress,
+  disabled,
+}: {
+  direction: 'left' | 'right';
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const scale = useSharedValue(1);
+  const nudge = useSharedValue(0);
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }, { translateX: nudge.value }],
+  }));
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => {
+        if (disabled) return;
+        scale.value = withSpring(0.82, MONTH_NAV_SPRING);
+        nudge.value = withTiming(direction === 'left' ? -2 : 2, {
+          duration: 90,
+          easing: Easing.out(Easing.quad),
+          reduceMotion: ReduceMotion.Never,
+        });
+      }}
+      onPressOut={() => {
+        if (disabled) return;
+        scale.value = withSequence(withSpring(1.12, MONTH_NAV_SPRING), withSpring(1, MONTH_NAV_SPRING));
+        nudge.value = withSpring(0, MONTH_NAV_SPRING);
+      }}
+      disabled={disabled}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={direction === 'left' ? 'Previous month' : 'Next month'}
+      style={{
+        width: 36,
+        height: 36,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: disabled ? 0.3 : 1,
+      }}
+    >
+      <AnimatedReanimated.View
+        style={[
+          {
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#27272A',
+          },
+          animatedStyle,
+        ]}
+      >
+        <Feather name={direction === 'left' ? 'chevron-left' : 'chevron-right'} size={16} color="#FFFFFF" />
+      </AnimatedReanimated.View>
+    </Pressable>
+  );
+}
+
 export default function BookingsScreen() {
   const router = useRouter();
   const searchParams = useLocalSearchParams<{ filter?: string }>();
@@ -139,7 +220,7 @@ export default function BookingsScreen() {
   const CURSOR_PAGE_SIZE = 5;
   const [currentCursor, setCurrentCursor] = useState<string | null>(null);
   const [cursorHistory, setCursorHistory] = useState<(string | null)[]>([]);
-  const [loading, setLoading] = useState(() => !Database.getIsLoaded());
+  const [loading, setLoading] = useState(false);
   // Only the "collapsed" threshold matters, so we keep a boolean instead of the raw
   // offset: the raw value re-rendered this whole screen on every scroll frame.
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
@@ -180,8 +261,8 @@ export default function BookingsScreen() {
         setShowSupportChatModal(true);
         return;
       }
-    } catch (e) {
-      console.warn('[Bookings] Check existing ticket error:', e);
+    } catch {
+      // Fall through to raise-ticket modal when no existing ticket can be loaded.
     }
     // Otherwise open the raise support ticket modal
     setShowRaiseTicketModal(true);
@@ -209,7 +290,23 @@ export default function BookingsScreen() {
     return getISTDateInfo(t).day;
   });
   const [trainerTab, setTrainerTab] = useState<TrainerTabType>('today');
+  const [trainerPage, setTrainerPage] = useState(1);
   const [isSlotsExpanded, setIsSlotsExpanded] = useState(false);
+
+  const handleTrainerTabChange = (tab: TrainerTabType) => {
+    setTrainerTab(tab);
+    setTrainerPage(1);
+  };
+
+  const trainerScrollY = useSharedValue(0);
+  const trainerScrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      trainerScrollY.value = event.contentOffset.y;
+    },
+  });
+  const trainerHeaderBgStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(trainerScrollY.value, [0, 32], [0, 1], Extrapolation.CLAMP),
+  }));
 
   const { 
     coaches,
@@ -220,8 +317,16 @@ export default function BookingsScreen() {
     enableAllSlotsForDay
   } = useCoachStore();
 
-  const coach = coaches.find(
-    c => c.id === user.id || c.name === user.name || (user.name && c.name?.toLowerCase().startsWith(user.name.toLowerCase()))
+  const coach = useMemo(
+    () => coaches.find(
+      c => c.id === user.id || c.name === user.name || (user.name && c.name?.toLowerCase().startsWith(user.name.toLowerCase()))
+    ),
+    [coaches, user.id, user.name]
+  );
+
+  const monthlySlots = useMemo(
+    () => (role === 'trainer' ? generateMonthlySlots(selectedMonth, selectedYear) : []),
+    [role, selectedMonth, selectedYear]
   );
 
   // Sync today timer
@@ -267,12 +372,14 @@ export default function BookingsScreen() {
       }
 
       setLoading(true);
+      const safetyTimer = setTimeout(() => setLoading(false), 5000);
       try {
         await Database.load();
         syncAllDomainStores();
-      } catch (err) {
-        console.warn('Failed to load database in bookings tab:', err);
+      } catch {
+        // Keep the tab interactive even if the initial database load fails.
       } finally {
+        clearTimeout(safetyTimer);
         setLoading(false);
       }
     };
@@ -351,37 +458,61 @@ export default function BookingsScreen() {
     const bkList = bookings || [];
     const reservations = Database.schema.slot_reservations || [];
     const overrides = coach.preferences?.availabilityOverrides || [];
-    const allDaysSlots = generateMonthlySlots(selectedMonth, selectedYear);
+    const nowMs = getCurrentServerTime().getTime();
+
+    const bookedByDate = new Map<string, Set<string>>();
+    for (const b of bkList) {
+      if (b.trainerId !== coach.id || b.status !== 'upcoming') continue;
+      const dateKey = normalizeDate(b.date);
+      let times = bookedByDate.get(dateKey);
+      if (!times) {
+        times = new Set<string>();
+        bookedByDate.set(dateKey, times);
+      }
+      times.add(canonicalizeTimeRange(b.time));
+    }
+
+    const reservedByDate = new Map<string, Set<string>>();
+    for (const r of reservations) {
+      if (r.trainer_id !== coach.id || r.expires_at <= nowMs) continue;
+      const dateKey = normalizeDate(r.slot_date);
+      let times = reservedByDate.get(dateKey);
+      if (!times) {
+        times = new Set<string>();
+        reservedByDate.set(dateKey, times);
+      }
+      times.add(canonicalizeTimeRange(r.slot_time));
+    }
+
+    const overridesByDate = new Map<string, Map<string, (typeof availabilityOverrides)[number]>>();
+    for (const o of overrides) {
+      const dateKey = normalizeDate(o.date);
+      let times = overridesByDate.get(dateKey);
+      if (!times) {
+        times = new Map<string, (typeof availabilityOverrides)[number]>();
+        overridesByDate.set(dateKey, times);
+      }
+      times.set(canonicalizeTimeRange(o.time), o);
+    }
 
     for (let d = 1; d <= daysCount; d++) {
       const dStr = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const slotsData = allDaysSlots.find(day => day.date === dStr)?.slots || [];
+      const slotsData = monthlySlots[d - 1]?.slots || [];
+      const bookedTimes = bookedByDate.get(dStr);
+      const reservedTimes = reservedByDate.get(dStr);
+      const overrideTimes = overridesByDate.get(dStr);
 
       let totalAvailable = 0;
       let totalBooked = 0;
 
-      slotsData.forEach(slot => {
-        const isBooked = bkList.some((b: any) => 
-          b.trainerId === coach.id && 
-          normalizeDate(b.date) === dStr && 
-          canonicalizeTimeRange(b.time) === canonicalizeTimeRange(slot.time) && 
-          b.status === 'upcoming'
-        );
-        const isReserved = reservations.some((r: any) =>
-          r.trainer_id === coach.id &&
-          normalizeDate(r.slot_date) === dStr &&
-          canonicalizeTimeRange(r.slot_time) === canonicalizeTimeRange(slot.time) &&
-          r.expires_at > getCurrentServerTime().getTime()
-        );
-        const override = overrides.find((o: any) => 
-          normalizeDate(o.date) === dStr && 
-          canonicalizeTimeRange(o.time) === canonicalizeTimeRange(slot.time)
-        );
-
+      for (const slot of slotsData) {
+        const timeKey = canonicalizeTimeRange(slot.time);
+        const isBooked = bookedTimes?.has(timeKey) || reservedTimes?.has(timeKey) || false;
+        const override = overrideTimes?.get(timeKey);
         const isAvailable = override ? override.isAvailable : true;
         if (isAvailable) totalAvailable++;
-        if (isBooked || isReserved) totalBooked++;
-      });
+        if (isBooked) totalBooked++;
+      }
 
       states[d] = {
         hasBookings: totalBooked > 0,
@@ -390,7 +521,7 @@ export default function BookingsScreen() {
       };
     }
     return states;
-  }, [role, coach, selectedYear, selectedMonth, bookings, availabilityOverrides]);
+  }, [role, coach, monthlySlots, selectedYear, selectedMonth, bookings, availabilityOverrides]);
 
   const prevMonthYearVal = getPrevMonthYear(selectedMonth, selectedYear);
   const prevMonthAvailable = isMonthInAllowedRange(prevMonthYearVal.year, prevMonthYearVal.month, today);
@@ -409,24 +540,35 @@ export default function BookingsScreen() {
   // Generate slots for selected day (only in trainer mode)
   const dailySlots = useMemo(() => {
     if (role !== 'trainer') return [];
-    const allMonthlyDays = generateMonthlySlots(selectedMonth, selectedYear);
-    const daySlotsData = allMonthlyDays.find(d => d.date === dateStr)?.slots || [];
-    
-    return daySlotsData.map(slot => {
-      const isBooked = bookings.some((b: any) => 
-        b.trainerId === coach?.id && 
-        normalizeDate(b.date) === normalizeDate(dateStr) && 
-        canonicalizeTimeRange(b.time) === canonicalizeTimeRange(slot.time) && 
-        b.status === 'upcoming'
-      );
-      const isReserved = (Database.schema.slot_reservations || []).some((r: any) =>
-        r.trainer_id === coach?.id &&
-        normalizeDate(r.slot_date) === normalizeDate(dateStr) &&
-        canonicalizeTimeRange(r.slot_time) === canonicalizeTimeRange(slot.time) &&
-        r.expires_at > getCurrentServerTime().getTime()
-      );
+    const daySlotsData = monthlySlots.find(d => d.date === dateStr)?.slots || [];
+    const targetDate = normalizeDate(dateStr);
+    const nowMs = getCurrentServerTime().getTime();
 
-      const override = availabilityOverrides.find(o => normalizeDate(o.date) === normalizeDate(dateStr) && canonicalizeTimeRange(o.time) === canonicalizeTimeRange(slot.time));
+    const bookedTimes = new Set<string>();
+    for (const b of bookings) {
+      if (b.trainerId === coach?.id && b.status === 'upcoming' && normalizeDate(b.date) === targetDate) {
+        bookedTimes.add(canonicalizeTimeRange(b.time));
+      }
+    }
+
+    const reservedTimes = new Set<string>();
+    for (const r of Database.schema.slot_reservations || []) {
+      if (r.trainer_id === coach?.id && normalizeDate(r.slot_date) === targetDate && r.expires_at > nowMs) {
+        reservedTimes.add(canonicalizeTimeRange(r.slot_time));
+      }
+    }
+
+    const overridesByTime = new Map<string, (typeof availabilityOverrides)[number]>();
+    for (const o of availabilityOverrides) {
+      if (normalizeDate(o.date) === targetDate) {
+        overridesByTime.set(canonicalizeTimeRange(o.time), o);
+      }
+    }
+
+    return daySlotsData.map(slot => {
+      const timeKey = canonicalizeTimeRange(slot.time);
+      const isBooked = bookedTimes.has(timeKey) || reservedTimes.has(timeKey);
+      const override = overridesByTime.get(timeKey);
       const isAvailable = override ? override.isAvailable : true;
       const category = override?.category || '';
 
@@ -434,13 +576,64 @@ export default function BookingsScreen() {
         id: slot.id,
         time: slot.time,
         isAvailable,
-        isBooked: isBooked || isReserved,
+        isBooked,
         category
       };
     });
-  }, [role, selectedMonth, selectedYear, dateStr, bookings, coach?.id, availabilityOverrides]);
+  }, [role, monthlySlots, dateStr, bookings, coach?.id, availabilityOverrides]);
+
+  const calendarRows = useMemo(() => {
+    const firstDayOfWeek = new Date(selectedYear, selectedMonth, 1).getDay();
+    const daysCount = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+    const gridCells: (number | null)[] = [];
+    for (let i = 0; i < firstDayOfWeek; i++) gridCells.push(null);
+    for (let d = 1; d <= daysCount; d++) gridCells.push(d);
+    const rows: (number | null)[][] = [];
+    for (let i = 0; i < gridCells.length; i += 7) {
+      rows.push(gridCells.slice(i, i + 7));
+    }
+    return rows;
+  }, [selectedYear, selectedMonth]);
+
+  const selectedDayStats = useMemo(() => {
+    const activeCount = dailySlots.filter(s => s.isAvailable && !s.isBooked).length;
+    const bookedCount = dailySlots.filter(s => s.isBooked).length;
+    return {
+      activeCount,
+      bookedCount,
+      isAvailable: activeCount > 0 || bookedCount > 0,
+    };
+  }, [dailySlots]);
 
   const isSelectedDateOutOfRange = !isDateInAllowedRange(selectedYear, selectedMonth, selectedDay, today);
+
+  const visibleDailySlots = useMemo(() => {
+    if (!isSlotsExpanded || isSelectedDateOutOfRange) return [];
+    return dailySlots.filter(slot =>
+      isSlotVisibleForTrainer(selectedYear, selectedMonth, selectedDay, slot.time, today)
+    );
+  }, [isSlotsExpanded, isSelectedDateOutOfRange, dailySlots, selectedYear, selectedMonth, selectedDay, today]);
+
+  const tomorrowScheduleDisabled = useMemo(() => {
+    if (role !== 'trainer') return false;
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+    const tomorrowStr = normalizeDate(tomorrow);
+    const tomorrowSlotsData = generateMonthlySlots(tomorrow.getMonth(), tomorrow.getFullYear())
+      .find(d => d.date === tomorrowStr)?.slots || [];
+    const overrides = coach?.preferences?.availabilityOverrides || [];
+    const overridesByTime = new Map<string, (typeof availabilityOverrides)[number]>();
+    for (const o of overrides) {
+      if (normalizeDate(o.date) === tomorrowStr) {
+        overridesByTime.set(canonicalizeTimeRange(o.time), o);
+      }
+    }
+    const hasActiveSlot = tomorrowSlotsData.some(slot => {
+      const override = overridesByTime.get(canonicalizeTimeRange(slot.time));
+      return override ? override.isAvailable : true;
+    });
+    return !hasActiveSlot;
+  }, [role, today, coach]);
 
   // Trainer list filters
   const trainerBookings = useMemo(() => {
@@ -467,34 +660,123 @@ export default function BookingsScreen() {
     return matched;
   }, [role, bookings, user.id, user.name, user.isWildcardUser, user.phone, coach]);
 
-  const getFilteredSessions = (tab: TrainerTabType) => {
+  // Precompute trainer feeds once per bookings update so tab switches are instant.
+  const trainerFeedCache = useMemo(() => {
+    if (role !== 'trainer') {
+      return {
+        today: [] as Booking[],
+        tomorrow: [] as Booking[],
+        weeklySummary: [] as { dayLabel: string; dateLabel: string; count: number }[],
+        historyGroups: [] as { dateKey: string; daySessions: Booking[] }[],
+      };
+    }
+
     const todayStr = normalizeDate(today);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(today.getDate() + 1);
-    const tomorrowStr = normalizeDate(tomorrow);
-    
-    if (tab === 'today') {
-      return trainerBookings
-        .filter(b => normalizeDate(getBookingDateObj(b.date)) === todayStr && b.status === 'upcoming')
-        .sort((a, b) => getBookingISTDateRange(a).start.getTime() - getBookingISTDateRange(b).start.getTime());
+    const tomorrowDate = new Date(today);
+    tomorrowDate.setDate(today.getDate() + 1);
+    const tomorrowStr = normalizeDate(tomorrowDate);
+    const historyStatuses = new Set(['completed', 'cancelled', 'client_no_show', 'trainer_no_show', 'missed_session_not_started']);
+    const weekdays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+    const withMeta = trainerBookings.map(booking => ({
+      booking,
+      dateStr: normalizeDate(getBookingDateObj(booking.date)),
+      startMs: getBookingISTDateRange(booking).start.getTime(),
+    }));
+
+    const todayItems: typeof withMeta = [];
+    const tomorrowItems: typeof withMeta = [];
+    const historyItems: typeof withMeta = [];
+    const upcomingByDate = new Map<string, number>();
+
+    for (const item of withMeta) {
+      if (item.booking.status === 'upcoming') {
+        upcomingByDate.set(item.dateStr, (upcomingByDate.get(item.dateStr) || 0) + 1);
+        if (item.dateStr === todayStr) todayItems.push(item);
+        else if (item.dateStr === tomorrowStr) tomorrowItems.push(item);
+      } else if (historyStatuses.has(item.booking.status)) {
+        historyItems.push(item);
+      }
     }
-    if (tab === 'tomorrow') {
-      return trainerBookings
-        .filter(b => normalizeDate(getBookingDateObj(b.date)) === tomorrowStr && b.status === 'upcoming')
-        .sort((a, b) => getBookingISTDateRange(a).start.getTime() - getBookingISTDateRange(b).start.getTime());
+
+    todayItems.sort((a, b) => a.startMs - b.startMs);
+    tomorrowItems.sort((a, b) => a.startMs - b.startMs);
+    historyItems.sort((a, b) => b.startMs - a.startMs);
+
+    const historyGroupsMap = new Map<string, Booking[]>();
+    for (const item of historyItems) {
+      let daySessions = historyGroupsMap.get(item.dateStr);
+      if (!daySessions) {
+        daySessions = [];
+        historyGroupsMap.set(item.dateStr, daySessions);
+      }
+      daySessions.push(item.booking);
     }
-    if (tab === 'weekly') {
-      return trainerBookings
-        .filter(b => b.status === 'upcoming')
-        .sort((a, b) => getBookingISTDateRange(a).start.getTime() - getBookingISTDateRange(b).start.getTime());
+    const historyGroups = [...historyGroupsMap.keys()]
+      .sort((a, b) => b.localeCompare(a))
+      .map(dateKey => ({ dateKey, daySessions: historyGroupsMap.get(dateKey) || [] }));
+
+    const weeklySummary: { dayLabel: string; dateLabel: string; count: number }[] = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() + i);
+      const dStr = normalizeDate(d);
+      weeklySummary.push({
+        dayLabel: weekdays[d.getDay()],
+        dateLabel: formatToDDMMYYYY(d),
+        count: upcomingByDate.get(dStr) || 0,
+      });
     }
-    if (tab === 'history') {
-      return trainerBookings
-        .filter(b => b.status === 'completed' || b.status === 'cancelled' || b.status === 'client_no_show' || b.status === 'trainer_no_show' || b.status === 'missed_session_not_started')
-        .sort((a, b) => getBookingISTDateRange(b).start.getTime() - getBookingISTDateRange(a).start.getTime());
+
+    return {
+      today: todayItems.map(x => x.booking),
+      tomorrow: tomorrowItems.map(x => x.booking),
+      weeklySummary,
+      historyGroups,
+    };
+  }, [role, trainerBookings, today]);
+
+  const trainerPagedFeed = useMemo(() => {
+    const feedLimit = trainerPage * TRAINER_FEED_PAGE_SIZE;
+    const historyLimit = trainerPage * TRAINER_HISTORY_PAGE_SIZE;
+    const today = trainerFeedCache.today.slice(0, feedLimit);
+    const tomorrow = trainerFeedCache.tomorrow.slice(0, feedLimit);
+
+    let remaining = historyLimit;
+    const historyGroups: {
+      dateKey: string;
+      allSessions: Booking[];
+      sessions: Booking[];
+    }[] = [];
+    for (const group of trainerFeedCache.historyGroups) {
+      if (remaining <= 0) break;
+      const sessions = group.daySessions.slice(0, remaining);
+      if (sessions.length === 0) continue;
+      remaining -= sessions.length;
+      historyGroups.push({
+        dateKey: group.dateKey,
+        allSessions: group.daySessions,
+        sessions,
+      });
     }
-    return [];
-  };
+
+    const historyTotal = trainerFeedCache.historyGroups.reduce((sum, group) => sum + group.daySessions.length, 0);
+    const historyVisible = historyGroups.reduce((sum, group) => sum + group.sessions.length, 0);
+
+    return {
+      today,
+      tomorrow,
+      weeklySummary: trainerFeedCache.weeklySummary,
+      historyGroups,
+      todayTotal: trainerFeedCache.today.length,
+      tomorrowTotal: trainerFeedCache.tomorrow.length,
+      historyTotal,
+      historyVisible,
+      hasMoreToday: trainerFeedCache.today.length > today.length,
+      hasMoreTomorrow: trainerFeedCache.tomorrow.length > tomorrow.length,
+      hasMoreHistory: historyTotal > historyVisible,
+    };
+  }, [trainerFeedCache, trainerPage]);
 
   // Pre-group and sort customer bookings once when `bookings` changes — makes tab switching O(1) instant!
   const groupedCustomerBookings = useMemo(() => {
@@ -664,10 +946,7 @@ export default function BookingsScreen() {
   if (role === 'trainer') {
     return (
       <View style={{ flex: 1, backgroundColor: '#FCF5F5' }}>
-        {loading ? (
-          <SkeletonLoader layout="bookings" />
-        ) : (
-          <View style={{ flex: 1, backgroundColor: '#FCF5F5' }}>
+        <View style={{ flex: 1, backgroundColor: '#FCF5F5' }}>
             {/* Scrollable Content flowing underneath floating compact header */}
             <AnimatedReanimated.ScrollView 
               showsVerticalScrollIndicator={false}
@@ -676,6 +955,8 @@ export default function BookingsScreen() {
               alwaysBounceVertical={true}
               overScrollMode="always"
               nestedScrollEnabled={true}
+              onScroll={trainerScrollHandler}
+              scrollEventThrottle={16}
               className="flex-1 bg-[#FCF5F5]"
               contentContainerStyle={{
                 paddingHorizontal: 24,
@@ -697,69 +978,46 @@ export default function BookingsScreen() {
                 flexDirection: "row",
                 justifyContent: "space-between",
                 alignItems: "center",
+                gap: 6,
                 borderBottomWidth: 1,
                 borderBottomColor: "#F4F4F5",
                 paddingBottom: 12,
               }}>
-                <Text style={{
+                <Text numberOfLines={1} style={{
+                  flex: 1,
                   color: "#18181B",
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: "900",
                   textTransform: "uppercase",
-                  letterSpacing: 0.5,
+                  letterSpacing: 0.4,
                 }}>
                   Availability Calendar
                 </Text>
-                
+
                 {/* Month Navigation Control */}
                 <View style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 16,
+                  flexShrink: 0,
+                  gap: 2,
                   backgroundColor: "#09090B",
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
+                  paddingHorizontal: 4,
+                  paddingVertical: 2,
                   borderRadius: 9999,
                 }}>
-                  <Pressable 
-                    onPress={handlePrevMonth} 
-                    disabled={!prevMonthAvailable}
-                    style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 12,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: "#27272A",
-                      opacity: !prevMonthAvailable ? 0.3 : 1,
-                    }}
-                  >
-                    <Feather name="chevron-left" size={12} color="#FFFFFF" />
-                  </Pressable>
-                  <Text style={{
+                  <MonthNavButton direction="left" onPress={handlePrevMonth} disabled={!prevMonthAvailable} />
+                  <Text numberOfLines={1} style={{
+                    minWidth: 72,
+                    textAlign: "center",
                     color: "#FFFFFF",
-                    fontSize: 10,
+                    fontSize: 9.5,
                     fontWeight: "900",
                     textTransform: "uppercase",
-                    letterSpacing: 0.5,
+                    letterSpacing: 0.2,
                   }}>
                     {monthsNames[selectedMonth]} {selectedYear}
                   </Text>
-                  <Pressable 
-                    onPress={handleNextMonth} 
-                    disabled={!nextMonthAvailable}
-                    style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 12,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: "#27272A",
-                      opacity: !nextMonthAvailable ? 0.3 : 1,
-                    }}
-                  >
-                    <Feather name="chevron-right" size={12} color="#FFFFFF" />
-                  </Pressable>
+                  <MonthNavButton direction="right" onPress={handleNextMonth} disabled={!nextMonthAvailable} />
                 </View>
               </View>
 
@@ -780,85 +1038,72 @@ export default function BookingsScreen() {
 
               {/* Grid rows */}
               <View className="gap-2">
-                {(() => {
-                  const firstDayOfWeek = new Date(selectedYear, selectedMonth, 1).getDay();
-                  const daysCount = new Date(selectedYear, selectedMonth + 1, 0).getDate();
-                  const gridCells = [];
-                  for (let i = 0; i < firstDayOfWeek; i++) {
-                    gridCells.push(null);
-                  }
-                  for (let d = 1; d <= daysCount; d++) {
-                    gridCells.push(d);
-                  }
-                  const rows = [];
-                  for (let i = 0; i < gridCells.length; i += 7) {
-                    rows.push(gridCells.slice(i, i + 7));
-                  }
+                {calendarRows.map((row, rowIdx) => (
+                  <View key={rowIdx} className="flex-row justify-between">
+                    {row.map((dayNum, colIdx) => {
+                      if (dayNum === null) {
+                        return <View key={colIdx} className="flex-1 items-center justify-center py-2" style={{ aspectRatio: 1 }} />;
+                      }
 
-                  return rows.map((row, rowIdx) => (
-                    <View key={rowIdx} className="flex-row justify-between">
-                      {row.map((dayNum, colIdx) => {
-                        if (dayNum === null) {
-                          return <View key={colIdx} className="flex-1 items-center justify-center py-2" style={{ aspectRatio: 1 }} />;
-                        }
+                      const isDisabled = !isDateInAllowedRange(selectedYear, selectedMonth, dayNum, today);
+                      const isSelected = selectedDay === dayNum;
+                      const isToday = today.getDate() === dayNum && today.getMonth() === selectedMonth && today.getFullYear() === selectedYear;
+                      const states = dayStates[dayNum] || { hasBookings: false, hasAvailability: false, isFullyBooked: false };
 
-                        const isDisabled = !isDateInAllowedRange(selectedYear, selectedMonth, dayNum, today);
-                        const isSelected = selectedDay === dayNum;
-                        const isToday = today.getDate() === dayNum && today.getMonth() === selectedMonth && today.getFullYear() === selectedYear;
-                        const states = dayStates[dayNum] || { hasBookings: false, hasAvailability: false, isFullyBooked: false };
-
-                        return (
-                          <Pressable
-                            key={colIdx}
-                            disabled={isDisabled}
-                            onPress={() => {
-                              setSelectedDay(dayNum);
-                              setIsSlotsExpanded(false);
+                      return (
+                        <Pressable
+                          key={colIdx}
+                          disabled={isDisabled}
+                          onPress={() => {
+                            setSelectedDay(dayNum);
+                            setIsSlotsExpanded(false);
+                          }}
+                          className="flex-1 items-center justify-center py-1.5"
+                          style={{ aspectRatio: 1 }}
+                        >
+                          <View
+                            style={{
+                              width: 32,
+                              height: 32,
+                              borderRadius: 16,
+                              overflow: 'hidden',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: isSelected ? '#09090B' : isToday ? '#FAFAFA' : 'transparent',
+                              borderWidth: isToday && !isSelected ? 1 : 0,
+                              borderColor: isToday && !isSelected ? '#18181B' : 'transparent',
                             }}
-                            className="flex-1 items-center justify-center py-1.5"
-                            style={{ aspectRatio: 1 }}
                           >
-                            <View 
-                              style={{ width: 32, height: 32, borderRadius: 16 }}
-                              className={`items-center justify-center ${
-                                isSelected 
-                                  ? 'bg-zinc-950' 
-                                  : isToday 
-                                  ? 'border border-zinc-900 bg-zinc-50' 
-                                  : 'bg-transparent'
-                              }`}
-                            >
-                              <Text className={`text-[10px] font-black ${
-                                isSelected 
-                                  ? 'text-white' 
-                                  : isDisabled 
-                                  ? 'text-zinc-200' 
-                                  : isToday
-                                  ? 'text-zinc-950'
-                                  : 'text-zinc-700'
-                              }`}>
-                                {dayNum}
-                              </Text>
-                            </View>
-                            {/* Simple Availability indicator dot */}
-                            <View className="flex-row justify-center items-center h-2 mt-1">
-                              {!isDisabled ? (
-                                <View className={`w-1.5 h-1.5 rounded-full ${
-                                  states.hasAvailability && !states.isFullyBooked 
-                                    ? 'bg-[#16C784]' 
-                                    : 'bg-red-500'
-                                }`} />
-                              ) : null}
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-                      {row.length < 7 && Array.from({ length: 7 - row.length }).map((_, padIdx) => (
-                        <View key={`pad-${padIdx}`} className="flex-1 items-center justify-center py-2" style={{ aspectRatio: 1 }} />
-                      ))}
-                    </View>
-                  ));
-                })()}
+                            <Text className={`text-[10px] font-black ${
+                              isSelected
+                                ? 'text-white'
+                                : isDisabled
+                                ? 'text-zinc-200'
+                                : isToday
+                                ? 'text-zinc-950'
+                                : 'text-zinc-700'
+                            }`}>
+                              {dayNum}
+                            </Text>
+                          </View>
+                          {/* Simple Availability indicator dot */}
+                          <View className="flex-row justify-center items-center h-2 mt-1">
+                            {!isDisabled ? (
+                              <View className={`w-1.5 h-1.5 rounded-full ${
+                                states.hasAvailability && !states.isFullyBooked
+                                  ? 'bg-[#16C784]'
+                                  : 'bg-red-500'
+                              }`} />
+                            ) : null}
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                    {row.length < 7 && Array.from({ length: 7 - row.length }).map((_, padIdx) => (
+                      <View key={`pad-${padIdx}`} className="flex-1 items-center justify-center py-2" style={{ aspectRatio: 1 }} />
+                    ))}
+                  </View>
+                ))}
               </View>
             </View>
 
@@ -896,49 +1141,43 @@ export default function BookingsScreen() {
                     <Text className="text-zinc-400 text-[10px] font-black uppercase tracking-wider">
                       Outside Range
                     </Text>
-                  ) : (() => {
-                    const activeCount = dailySlots.filter(s => s.isAvailable && !s.isBooked).length;
-                    const bookedCount = dailySlots.filter(s => s.isBooked).length;
-                    const isAvailable = activeCount > 0 || bookedCount > 0;
-                    
-                    return (
-                      <View style={{ gap: 4, marginTop: 4 }}>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                          <View style={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: 4,
-                            backgroundColor: isAvailable ? "#16C784" : "#EF4444",
-                          }} />
-                          <Text style={{
-                            fontSize: 12,
-                            fontWeight: "900",
-                            textTransform: "uppercase",
-                            letterSpacing: 0.5,
-                            color: isAvailable ? "#16C784" : "#EF4444",
-                          }}>
-                            {isAvailable ? "AVAILABLE" : "NOT AVAILABLE"}
-                          </Text>
-                        </View>
-                        {isAvailable && (
-                          <Text style={{
-                            color: "#71717A",
-                            fontSize: 11,
-                            fontWeight: "600",
-                          }}>
-                            {activeCount} hours available · {bookedCount} {bookedCount === 1 ? "session" : "sessions"} booked
-                          </Text>
-                        )}
+                  ) : (
+                    <View style={{ gap: 4, marginTop: 4 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        <View style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: 4,
+                          backgroundColor: selectedDayStats.isAvailable ? "#16C784" : "#EF4444",
+                        }} />
+                        <Text style={{
+                          fontSize: 12,
+                          fontWeight: "900",
+                          textTransform: "uppercase",
+                          letterSpacing: 0.5,
+                          color: selectedDayStats.isAvailable ? "#16C784" : "#EF4444",
+                        }}>
+                          {selectedDayStats.isAvailable ? "AVAILABLE" : "NOT AVAILABLE"}
+                        </Text>
                       </View>
-                    );
-                  })()}
+                      {selectedDayStats.isAvailable && (
+                        <Text style={{
+                          color: "#71717A",
+                          fontSize: 11,
+                          fontWeight: "600",
+                        }}>
+                          {selectedDayStats.activeCount} hours available · {selectedDayStats.bookedCount} {selectedDayStats.bookedCount === 1 ? "session" : "sessions"} booked
+                        </Text>
+                      )}
+                    </View>
+                  )}
                 </View>
 
                 {/* Day-level enable/disable button */}
                 {!isSelectedDateOutOfRange && coach && (() => {
-                  const activeCount = dailySlots.filter(s => s.isAvailable && !s.isBooked).length;
-                  const bookedCount = dailySlots.filter(s => s.isBooked).length;
-                  const isAvailable = activeCount > 0 || bookedCount > 0;
+                  const activeCount = selectedDayStats.activeCount;
+                  const bookedCount = selectedDayStats.bookedCount;
+                  const isAvailable = selectedDayStats.isAvailable;
 
                   return (
                     <Pressable
@@ -1040,7 +1279,6 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
                 <View style={{ gap: 12 }}>
                   <Pressable
                     onPress={() => {
-                      console.log('[AVAILABILITY-CLICK-TRACE] MANAGE SLOTS PRESSED');
                       setIsSlotsExpanded(!isSlotsExpanded);
                     }}
                     style={{
@@ -1065,17 +1303,7 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
 
                    {isSlotsExpanded && (
                      <View style={{ gap: 10, marginTop: 4 }}>
-                       {dailySlots
-                         .filter((s) =>
-                           isSlotVisibleForTrainer(
-                             selectedYear,
-                             selectedMonth,
-                             selectedDay,
-                             s.time,
-                             today
-                           )
-                         )
-                         .map((slot) => (
+                       {visibleDailySlots.map((slot) => (
                            <View 
                              key={slot.id}
                              style={{
@@ -1248,188 +1476,186 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
                   { key: 'history', label: 'History' },
                 ]}
                 activeKey={trainerTab}
-                onChangeKey={(tab) => setTrainerTab(tab)}
+                onChangeKey={handleTrainerTabChange}
                 marginVertical={0}
               />
             </View>
 
-            {/* List rendered by trainerTab with UI thread smooth fade animation */}
-            <AnimatedReanimated.View
-              key={trainerTab}
-              entering={FadeIn.duration(200)}
-              exiting={FadeOut.duration(100)}
-            >
-              {(() => {
-                if (trainerTab === 'today') {
-                  const list = getFilteredSessions('today');
-                  if (list.length > 0) {
-                    return list.map(b => <BookingCard key={b.id} booking={b} />);
-                  }
-                  return (
+            {/* Trainer tab content (no deferred value/fade so header never flashes blur -> white) */}
+            <View>
+              {trainerTab === 'today' && (
+                <>
+                  {trainerPagedFeed.today.length > 0 ? (
+                    <>
+                      {trainerPagedFeed.today.map(b => <BookingCard key={b.id} booking={b} />)}
+                      {trainerPagedFeed.hasMoreToday && (
+                        <Pressable
+                          onPress={() => setTrainerPage(prev => prev + 1)}
+                          style={{
+                            marginTop: 12,
+                            paddingVertical: 12,
+                            borderRadius: 16,
+                            backgroundColor: '#FFFFFF',
+                            borderWidth: 1,
+                            borderColor: '#E4E4E7',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Text className="text-zinc-700 text-[11px] font-black uppercase tracking-wider">
+                            Load more sessions ({trainerPagedFeed.todayTotal - trainerPagedFeed.today.length} left)
+                          </Text>
+                        </Pressable>
+                      )}
+                    </>
+                  ) : (
                     <View className="bg-white p-8 rounded-[28px] items-center justify-center">
                       <Text className="text-zinc-500 text-xs font-black uppercase text-center">No sessions today</Text>
                     </View>
-                  );
-                }
+                  )}
+                </>
+              )}
 
-                if (trainerTab === 'tomorrow') {
-                  const tomorrow = new Date(today);
-                  tomorrow.setDate(today.getDate() + 1);
-                  const tomorrowStr = normalizeDate(tomorrow);
-                  
-                  const allTomorrowSlots = generateMonthlySlots(tomorrow.getMonth(), tomorrow.getFullYear());
-                  const tomorrowSlotsData = allTomorrowSlots.find((d: any) => d.date === tomorrowStr)?.slots || [];
-                  const availabilityOverrides = coach?.preferences?.availabilityOverrides || [];
-                  
-                  const tomorrowActiveSlots = tomorrowSlotsData.filter((slot: any) => {
-                    const override = availabilityOverrides.find((o: any) => 
-                      normalizeDate(o.date) === tomorrowStr && 
-                      canonicalizeTimeRange(o.time) === canonicalizeTimeRange(slot.time)
-                    );
-                    return override ? override.isAvailable : true;
-                  });
-                  
-                  const isTomorrowScheduleDisabled = tomorrowActiveSlots.length === 0;
-
-                  if (isTomorrowScheduleDisabled) {
-                    return (
-                      <View className="bg-zinc-50 border border-dashed border-zinc-300 p-6 rounded-[28px] items-center justify-center">
-                        <Text className="text-zinc-450 text-xs font-black uppercase text-center">Schedule disabled for tomorrow</Text>
-                      </View>
-                    );
-                  }
-
-                  const list = getFilteredSessions('tomorrow');
-                  if (list.length > 0) {
-                    return list.map(b => <BookingCard key={b.id} booking={b} />);
-                  }
-                  return (
+              {trainerTab === 'tomorrow' && (
+                <>
+                  {tomorrowScheduleDisabled ? (
+                    <View className="bg-zinc-50 border border-dashed border-zinc-300 p-6 rounded-[28px] items-center justify-center">
+                      <Text className="text-zinc-450 text-xs font-black uppercase text-center">Schedule disabled for tomorrow</Text>
+                    </View>
+                  ) : trainerPagedFeed.tomorrow.length > 0 ? (
+                    <>
+                      {trainerPagedFeed.tomorrow.map(b => <BookingCard key={b.id} booking={b} />)}
+                      {trainerPagedFeed.hasMoreTomorrow && (
+                        <Pressable
+                          onPress={() => setTrainerPage(prev => prev + 1)}
+                          style={{
+                            marginTop: 12,
+                            paddingVertical: 12,
+                            borderRadius: 16,
+                            backgroundColor: '#FFFFFF',
+                            borderWidth: 1,
+                            borderColor: '#E4E4E7',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Text className="text-zinc-700 text-[11px] font-black uppercase tracking-wider">
+                            Load more sessions ({trainerPagedFeed.tomorrowTotal - trainerPagedFeed.tomorrow.length} left)
+                          </Text>
+                        </Pressable>
+                      )}
+                    </>
+                  ) : (
                     <View className="bg-white p-8 rounded-[28px] items-center justify-center">
                       <Text className="text-zinc-500 text-xs font-black uppercase text-center">No sessions booked</Text>
                     </View>
-                  );
-                }
+                  )}
+                </>
+              )}
 
-                if (trainerTab === 'weekly') {
-                  const weekdays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-                  const weeklyList = [];
-                  for (let i = 0; i < 7; i++) {
-                    const d = new Date(today);
-                    d.setDate(today.getDate() + i);
-                    const dStr = normalizeDate(d);
-                    const dayBookings = trainerBookings.filter(b => normalizeDate(getBookingDateObj(b.date)) === dStr && b.status === 'upcoming');
-                    weeklyList.push({
-                      dayLabel: weekdays[d.getDay()],
-                      dateLabel: formatToDDMMYYYY(d),
-                      count: dayBookings.length
-                    });
-                  }
-
-                  return (
-                    <View className="bg-white p-5 rounded-[28px] gap-1">
-                      {weeklyList.map((item, idx) => (
-                        <View key={idx} className="flex-row justify-between items-center py-2.5 border-b border-zinc-50 last:border-b-0">
-                          <Text className="text-zinc-950 text-xs font-semibold uppercase tracking-wider">
-                            {item.dayLabel} • {item.dateLabel}
-                          </Text>
-                          <Text className="text-zinc-500 text-xs font-bold uppercase">
-                            {item.count} {item.count === 1 ? 'session' : 'sessions'}
-                          </Text>
-                        </View>
-                      ))}
+              {trainerTab === 'weekly' && (
+                <View className="bg-white p-5 rounded-[28px] gap-1">
+                  {trainerPagedFeed.weeklySummary.map((item, idx) => (
+                    <View key={idx} className="flex-row justify-between items-center py-2.5 border-b border-zinc-50 last:border-b-0">
+                      <Text className="text-zinc-950 text-xs font-semibold uppercase tracking-wider">
+                        {item.dayLabel} • {item.dateLabel}
+                      </Text>
+                      <Text className="text-zinc-500 text-xs font-bold uppercase">
+                        {item.count} {item.count === 1 ? 'session' : 'sessions'}
+                      </Text>
                     </View>
-                  );
-                }
+                  ))}
+                </View>
+              )}
 
-                if (trainerTab === 'history') {
-                  const historicalBookings = getFilteredSessions('history');
-                  const historyGroups: Record<string, typeof historicalBookings> = {};
-                  historicalBookings.forEach(b => {
-                    const bDate = normalizeDate(getBookingDateObj(b.date));
-                    if (!historyGroups[bDate]) {
-                      historyGroups[bDate] = [];
-                    }
-                    historyGroups[bDate].push(b);
-                  });
-                  const sortedHistoryDates = Object.keys(historyGroups).sort((a, b) => b.localeCompare(a));
+              {trainerTab === 'history' && (
+                <View className="gap-4">
+                  {trainerPagedFeed.historyGroups.length > 0 ? (
+                    <>
+                      {trainerPagedFeed.historyGroups.map(group => {
+                        const daySessions = group.sessions;
+                        const completedCount = group.allSessions.filter(s => s.status === 'completed').length;
+                        const cancelledCount = group.allSessions.filter(s => s.status === 'cancelled').length;
+                        const missedCount = group.allSessions.filter(s => s.status === 'client_no_show' || s.status === 'trainer_no_show' || s.status === 'missed_session_not_started').length;
+                        const formattedDate = formatToDDMMYYYY(new Date(group.dateKey));
 
-                  return (
-                    <View className="gap-4">
-                      {sortedHistoryDates.length > 0 ? (
-                        sortedHistoryDates.map(dateKey => {
-                          const daySessions = historyGroups[dateKey];
-                          const completedCount = daySessions.filter(s => s.status === 'completed').length;
-                          const cancelledCount = daySessions.filter(s => s.status === 'cancelled').length;
-                          const missedCount = daySessions.filter(s => s.status === 'client_no_show' || s.status === 'trainer_no_show' || s.status === 'missed_session_not_started').length;
-                          
-                          const d = new Date(dateKey);
-                          const formattedDate = formatToDDMMYYYY(d);
-
-                          return (
-                            <View key={dateKey} className="bg-white p-5 rounded-[28px] gap-2">
-                              <View className="flex-row justify-between items-center border-b border-zinc-100 pb-2">
-                                <Text className="text-zinc-950 text-xs font-black uppercase tracking-wider">{formattedDate}</Text>
-                                <Text className="text-zinc-500 text-[10px] font-bold uppercase">
-                                  {completedCount} completed {completedCount === 1 ? 'session' : 'sessions'}
-                                  {cancelledCount > 0 && ` · ${cancelledCount} cancelled`}
-                                  {missedCount > 0 && ` · ${missedCount} missed`}
-                                </Text>
-                              </View>
-                              <View className="gap-2.5 mt-1">
-                                {daySessions.map(b => {
-                                  const isMissedSession = b.status === 'client_no_show' || b.status === 'trainer_no_show' || b.status === 'missed_session_not_started';
-                                  return (
-                                    <Pressable
-                                      key={b.id}
-                                      onPress={() => router.push({ pathname: '/session-detail', params: { id: b.id } })}
-                                      className="flex-row justify-between items-center py-1"
-                                    >
-                                      <View>
-                                        <Text className="text-zinc-900 text-xs font-semibold">{b.workoutTitle}</Text>
-                                        <Text className="text-zinc-450 text-[9px] font-bold mt-0.5">{b.time} · {b.clientName || 'Client'}</Text>
-                                      </View>
-                                      <View className={`px-2 py-0.5 rounded-full ${
-                                        b.status === 'completed' 
-                                          ? 'bg-[#ECFDF5] border border-[#A7F3D0]' 
-                                          : isMissedSession 
-                                          ? 'bg-amber-50 border border-amber-200' 
-                                          : 'bg-[#FEF2F2] border border-[#FEE2E2]'
-                                      }`}>
-                                        <Text className={`text-[8px] font-black uppercase ${
-                                          b.status === 'completed' 
-                                            ? 'text-emerald-600' 
-                                            : isMissedSession 
-                                            ? 'text-amber-600' 
-                                            : 'text-rose-600'
-                                        }`}>
-                                          {b.status === 'completed' ? 'Completed' : isMissedSession ? 'Missed' : 'Cancelled'}
-                                        </Text>
-                                      </View>
-                                    </Pressable>
-                                  );
-                                })}
-                              </View>
+                        return (
+                          <View key={group.dateKey} className="bg-white p-5 rounded-[28px] gap-2">
+                            <View className="flex-row justify-between items-center border-b border-zinc-100 pb-2">
+                              <Text className="text-zinc-950 text-xs font-black uppercase tracking-wider">{formattedDate}</Text>
+                              <Text className="text-zinc-500 text-[10px] font-bold uppercase">
+                                {completedCount} completed {completedCount === 1 ? 'session' : 'sessions'}
+                                {cancelledCount > 0 && ` · ${cancelledCount} cancelled`}
+                                {missedCount > 0 && ` · ${missedCount} missed`}
+                              </Text>
                             </View>
-                          );
-                        })
-                      ) : (
-                        <View className="bg-white p-8 rounded-[32px] items-center justify-center">
-                          <Text className="text-zinc-500 text-xs font-semibold text-center">No historical sessions</Text>
-                        </View>
+                            <View className="gap-2.5 mt-1">
+                              {daySessions.map(b => {
+                                const isMissedSession = b.status === 'client_no_show' || b.status === 'trainer_no_show' || b.status === 'missed_session_not_started';
+                                return (
+                                  <Pressable
+                                    key={b.id}
+                                    onPress={() => router.push({ pathname: '/session-detail', params: { id: b.id } })}
+                                    className="flex-row justify-between items-center py-1"
+                                  >
+                                    <View>
+                                      <Text className="text-zinc-900 text-xs font-semibold">{b.workoutTitle}</Text>
+                                      <Text className="text-zinc-450 text-[9px] font-bold mt-0.5">{b.time} · {b.clientName || 'Client'}</Text>
+                                    </View>
+                                    <View className={`px-2 py-0.5 rounded-full ${
+                                      b.status === 'completed'
+                                        ? 'bg-[#ECFDF5] border border-[#A7F3D0]'
+                                        : isMissedSession
+                                        ? 'bg-amber-50 border border-amber-200'
+                                        : 'bg-[#FEF2F2] border border-[#FEE2E2]'
+                                    }`}>
+                                      <Text className={`text-[8px] font-black uppercase ${
+                                        b.status === 'completed'
+                                          ? 'text-emerald-600'
+                                          : isMissedSession
+                                          ? 'text-amber-600'
+                                          : 'text-rose-600'
+                                      }`}>
+                                        {b.status === 'completed' ? 'Completed' : isMissedSession ? 'Missed' : 'Cancelled'}
+                                      </Text>
+                                    </View>
+                                  </Pressable>
+                                );
+                              })}
+                            </View>
+                          </View>
+                        );
+                      })}
+                      {trainerPagedFeed.hasMoreHistory && (
+                        <Pressable
+                          onPress={() => setTrainerPage(prev => prev + 1)}
+                          style={{
+                            paddingVertical: 12,
+                            borderRadius: 16,
+                            backgroundColor: '#FFFFFF',
+                            borderWidth: 1,
+                            borderColor: '#E4E4E7',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Text className="text-zinc-700 text-[11px] font-black uppercase tracking-wider">
+                            Load more history ({trainerPagedFeed.historyTotal - trainerPagedFeed.historyVisible} left)
+                          </Text>
+                        </Pressable>
                       )}
+                    </>
+                  ) : (
+                    <View className="bg-white p-8 rounded-[32px] items-center justify-center">
+                      <Text className="text-zinc-500 text-xs font-semibold text-center">No historical sessions</Text>
                     </View>
-                  );
-                }
-
-                return null;
-              })()}
-            </AnimatedReanimated.View>
+                  )}
+                </View>
+              )}
+            </View>
 
           </AnimatedReanimated.ScrollView>
 
-          {/* Floating Compact Header with integrated Back, Title & Pro Console Tag */}
+          {/* Floating Compact Header with integrated Back, Title & Trainer Console Tag */}
           <View
-            className="px-5 pb-3 bg-[#FCF5F5]/92 border-b border-zinc-200/60"
+            className="px-5 pb-3"
             style={{
               position: 'absolute',
               top: 0,
@@ -1437,9 +1663,25 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
               right: 0,
               zIndex: 30,
               paddingTop: insets.top + 6,
-              ...softShadow({ color: '#101828', opacity: 0.03, radius: 6, offsetY: 2 }),
             }}
           >
+            <AnimatedReanimated.View
+              pointerEvents="none"
+              style={[
+                {
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  backgroundColor: '#FFFFFF',
+                  borderBottomWidth: 1,
+                  borderBottomColor: '#E4E4E7',
+                  ...softShadow({ color: '#101828', opacity: 0.05, radius: 6, offsetY: 2 }),
+                },
+                trainerHeaderBgStyle,
+              ]}
+            />
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center gap-2.5 flex-1 pr-2">
                 <Pressable
@@ -1470,29 +1712,12 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
 
               <View className="px-2.5 py-1 rounded-full bg-zinc-900/5 border border-zinc-900/10">
                 <Text className="text-[#6B7280] text-[9.5px] font-black uppercase tracking-widest">
-                  PRO CONSOLE
+                  TRAINER CONSOLE
                 </Text>
               </View>
             </View>
           </View>
           </View>
-        )}
-
-        {/* Semi-transparent white status bar strip for smooth frosted glass / translucent edge-to-edge feel */}
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: insets.top,
-            backgroundColor: 'rgba(255, 255, 255, 0.55)',
-            borderBottomWidth: 0.5,
-            borderBottomColor: 'rgba(0, 0, 0, 0.05)',
-            zIndex: 40,
-          }}
-        />
 
         {/* Native Alert Dialog for Trainer Actions */}
         <NativeAlertDialog

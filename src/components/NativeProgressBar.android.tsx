@@ -1,4 +1,3 @@
-import React from 'react';
 import { View } from 'react-native';
 import { Host, LinearProgressIndicator } from '@expo/ui/jetpack-compose';
 import { fillMaxWidth } from '@expo/ui/jetpack-compose/modifiers';

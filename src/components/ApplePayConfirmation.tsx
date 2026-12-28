@@ -1,5 +1,5 @@
 import { Loading } from './Loading';
-import React, { useRef, useState } from 'react';
+import { useState } from 'react';
 import { View, Text, Pressable, Animated } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 

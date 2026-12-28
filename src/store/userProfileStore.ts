@@ -86,6 +86,7 @@ interface UserProfileState {
   mobile: string;
   email: string;
   gender: string;
+  age: number;
   dob: string;
   height: string;
   weight: string;
@@ -149,6 +150,7 @@ export const useUserProfileStore = create<UserProfileState>((set, get) => ({
   mobile: '',
   email: '',
   gender: '',
+  age: 0,
   dob: '',
   height: '',
   weight: '',
@@ -503,6 +505,7 @@ export const useUserProfileStore = create<UserProfileState>((set, get) => ({
           mobile: userDb.phone,
           avatar: userDb.avatar,
           gender: profile.gender,
+          age: profile.age || 0,
           dob: profile.dob,
           height: profile.height,
           weight: profile.weight,
@@ -544,6 +547,7 @@ export const useUserProfileStore = create<UserProfileState>((set, get) => ({
         mobile: '',
         avatar: '',
         gender: '',
+        age: 0,
         dob: '',
         height: '',
         weight: '',

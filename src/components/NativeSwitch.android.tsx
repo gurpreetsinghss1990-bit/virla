@@ -1,4 +1,3 @@
-import React from 'react';
 import { View } from 'react-native';
 import { Host, Switch } from '@expo/ui/jetpack-compose';
 import { SWITCH_COLORS, type NativeSwitchProps } from './switchShared';

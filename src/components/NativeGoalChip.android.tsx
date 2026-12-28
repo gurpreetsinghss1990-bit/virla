@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, StyleSheet, Platform } from 'react-native';
+import { Text, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { NativePressable } from './NativePressable';
 
@@ -16,7 +16,7 @@ export const NativeGoalChip = React.memo(({ label, selected, onPress, size = 'sm
 
   return (
     <NativePressable
-      rippleColor={selected ? 'rgba(5, 150, 105, 0.2)' : 'rgba(100, 116, 139, 0.15)'}
+      rippleColor={selected ? 'rgba(0, 0, 0, 0.16)' : 'rgba(0, 0, 0, 0.08)'}
       onPress={onPress}
       style={[
         styles.capsule,

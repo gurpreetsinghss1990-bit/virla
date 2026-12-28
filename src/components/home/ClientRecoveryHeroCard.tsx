@@ -65,7 +65,10 @@ export const ClientRecoveryHeroCard: React.FC<ClientRecoveryHeroCardProps> = ({
           ...softShadow({ color: '#0F172A', opacity: 0.18, radius: 20, offsetY: 8 }),
         }}
       >
-        <View className="w-full bg-[#12131F] rounded-[26px] p-5 relative overflow-hidden">
+        <View
+          className="w-full bg-[#12131F] rounded-[26px] relative overflow-hidden"
+          style={{ padding: 24, minHeight: 280 }}
+        >
           {/* Athlete Image on the right */}
           <View className="absolute right-0 top-0 bottom-0 w-[55%] z-0 pointer-events-none">
             <ExpoImage
@@ -90,15 +93,15 @@ export const ClientRecoveryHeroCard: React.FC<ClientRecoveryHeroCardProps> = ({
           </View>
 
           {/* Hero Content */}
-          <View className="z-10 gap-4 flex-1 justify-between">
+          <View className="z-10 flex-1 justify-between" style={{ gap: 20 }}>
             {/* Recovery score and ring row */}
             <View className="flex-row items-center gap-4">
               {/* Ring Container */}
               <View 
                 style={{
-                  width: 96,
-                  height: 96,
-                  borderRadius: 48,
+                  width: 104,
+                  height: 104,
+                  borderRadius: 52,
                   backgroundColor: '#161726',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -107,9 +110,9 @@ export const ClientRecoveryHeroCard: React.FC<ClientRecoveryHeroCardProps> = ({
                   ...softShadow({ color: '#E11D48', opacity: 0.35, radius: 14, offsetY: 0 }),
                 }}
               >
-                <ProgressRing progress={recoveryVal > 0 ? recoveryVal / 100 : 0.5} size={88} strokeWidth={7} activeColor="#E11D48" inactiveColor="#2D2030">
+                <ProgressRing progress={recoveryVal > 0 ? recoveryVal / 100 : 0.5} size={96} strokeWidth={7} activeColor="#E11D48" inactiveColor="#2D2030">
                   <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ fontFamily: 'Outfit_800ExtraBold', fontSize: 24, color: '#FFFFFF', letterSpacing: -0.5, lineHeight: 28 }}>
+                    <Text style={{ fontFamily: 'Outfit_800ExtraBold', fontSize: 26, color: '#FFFFFF', letterSpacing: -0.5, lineHeight: 30 }}>
                       {userRecovery !== null ? userRecovery : '50'}
                     </Text>
                     <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 10, color: '#94A3B8', marginTop: -1 }}>/100</Text>
@@ -154,10 +157,10 @@ export const ClientRecoveryHeroCard: React.FC<ClientRecoveryHeroCardProps> = ({
             {/* Schedule Session Button */}
             <Pressable
               onPress={() => navigateSafely('/booking')}
-              className="w-full h-12 bg-[#E11D48] rounded-2xl justify-between items-center px-4 flex-row mt-1"
+              className="w-full bg-[#E11D48] rounded-2xl justify-between items-center px-4 flex-row mt-1"
               style={{
                 backgroundColor: '#E11D48',
-                minHeight: 48,
+                minHeight: 54,
                 borderRadius: 16,
                 ...softShadow({ color: '#E11D48', opacity: 0.3, radius: 14, offsetY: 6 }),
               }}

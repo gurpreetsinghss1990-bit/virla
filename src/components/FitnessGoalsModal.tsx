@@ -115,7 +115,7 @@ export const FitnessGoalsModal: React.FC<FitnessGoalsModalProps> = ({
         </View>
 
         {/* Goals Chips List */}
-        <View className="flex-row flex-wrap gap-x-2 gap-y-2 py-1">
+        <View className="flex-row flex-wrap gap-x-2 gap-y-2 py-1 overflow-hidden">
           {visibleGoals.map((goal) => {
             const isSelected = selectedGoals.includes(goal);
             return (

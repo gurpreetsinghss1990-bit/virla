@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { BackHandler } from 'react-native';
 import { Tabs, useRouter, useSegments } from 'expo-router';
 import { BottomNavigation } from '@/components/BottomNavigation';
@@ -49,7 +49,7 @@ export default function TabsLayout() {
       tabBar={(props) => <BottomNavigation {...props} />}
       screenOptions={{
         headerShown: false,
-        animation: 'fade',
+        animation: 'none',
         transitionSpec: {
           animation: 'timing',
           config: {

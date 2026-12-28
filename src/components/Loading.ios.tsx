@@ -1,4 +1,3 @@
-import React from 'react';
 import { View } from 'react-native';
 import { Host, ProgressView } from '@expo/ui/swift-ui';
 import { controlSize, tint } from '@expo/ui/swift-ui/modifiers';

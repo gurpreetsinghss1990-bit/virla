@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Animated, TouchableWithoutFeedback, View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 
 import { softShadow } from '../utils/shadows';

@@ -9,7 +9,7 @@ import {
   Vibration,
   Image,
 } from 'react-native';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { AIWellnessPlan } from '../store/aiWellnessStore';
 
 import { softShadow } from '../utils/shadows';

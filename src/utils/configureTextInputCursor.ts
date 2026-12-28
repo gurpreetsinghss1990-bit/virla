@@ -1,4 +1,3 @@
-import React from 'react';
 import { TextInput, TextInputProps, Platform } from 'react-native';
 
 let isPatched = false;

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View, Text, Pressable, ScrollView, TextInput, KeyboardAvoidingView, Platform, Alert,  } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { Booking } from '../types';

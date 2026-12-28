@@ -5,7 +5,9 @@ import { requestForegroundLocationWithDisclosure } from '../utils/locationDisclo
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Animated, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, Text, TextInput, Pressable, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, TextInput, Pressable, View } from 'react-native';
+import { Text } from '../components/TrainerText';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddPartnerModal } from '../components/AddPartnerModal';
 import { PostSessionHealthReportModal } from '../components/PostSessionHealthReportModal';
@@ -59,19 +61,27 @@ function getClientGender(booking: any): string {
 }
 
 const TimelineNode = React.memo(function TimelineNode({ isCurrent, nodeClass, children }: { isCurrent: boolean; nodeClass: string; children: React.ReactNode }) {
-  const pulse = React.useRef(new Animated.Value(1)).current;
+  // Runs entirely on the UI thread: no JS bridge traffic while the page
+  // live-updates for both the customer and the trainer at the same time.
+  const pulse = useSharedValue(1);
 
   useEffect(() => {
-    if (!isCurrent) return;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1.2, duration: 1000, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 1, duration: 1000, useNativeDriver: true }),
-      ]),
+    if (!isCurrent) {
+      cancelAnimation(pulse);
+      pulse.value = 1;
+      return;
+    }
+    pulse.value = withRepeat(
+      withTiming(1.2, { duration: 1000, easing: Easing.inOut(Easing.quad) }),
+      -1,
+      true,
     );
-    loop.start();
-    return () => loop.stop(); // detach se PEHLE loop rukega — race impossible
+    return () => cancelAnimation(pulse);
   }, [isCurrent, pulse]);
+
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulse.value }],
+  }));
 
   const body = (
     <View className={`w-7 h-7 rounded-full items-center justify-center border-2 ${nodeClass}`}>
@@ -79,8 +89,8 @@ const TimelineNode = React.memo(function TimelineNode({ isCurrent, nodeClass, ch
     </View>
   );
 
-  if (!isCurrent) return body; // plain View — koi animated binding nahi
-  return <Animated.View style={{ transform: [{ scale: pulse }] }}>{body}</Animated.View>;
+  if (!isCurrent) return body;
+  return <Animated.View style={pulseStyle}>{body}</Animated.View>;
 });
 
 export default function SessionDetailScreen() {
@@ -440,6 +450,22 @@ export default function SessionDetailScreen() {
   const [acceptTimedOut, setAcceptTimedOut] = useState(false);
   const timedOutRef = React.useRef(false);
 
+  // Check-in window: resolved once when the trainer arrives and once when the
+  // window closes, instead of re-rendering the whole page every second.
+  useEffect(() => {
+    if (!booking || currentStatus !== 'trainer_arrived') {
+      setGraceTimeLeft(0);
+      return;
+    }
+    const left = SessionEngine.getGracePeriodSecondsLeft(booking);
+    setGraceTimeLeft(left);
+    if (left <= 0) return;
+    const expiryTimer = setTimeout(() => {
+      setGraceTimeLeft(SessionEngine.getGracePeriodSecondsLeft(useBookingStore.getState().bookings.find(b => b.id === booking.id) || booking));
+    }, left * 1000 + 250);
+    return () => clearTimeout(expiryTimer);
+  }, [booking?.id, booking?.gracePeriodStartedAt, currentStatus]);
+
   useEffect(() => {
     if (!acceptTimedOut || timedOutRef.current === false || !booking?.id) return;
     reassignTrainer(booking.id, 'timeout');
@@ -477,10 +503,7 @@ export default function SessionDetailScreen() {
         setTimeLeft(nextTime);
       }
 
-      if (currentStatus === 'trainer_arrived') {
-        const grace = SessionEngine.getGracePeriodSecondsLeft(booking);
-        setGraceTimeLeft(grace);
-      } else if (currentStatus === 'workout_started') {
+      if (currentStatus === 'workout_started') {
         const work = SessionEngine.getWorkoutSecondsLeft(booking);
         setWorkoutTimeLeft(work);
       }
@@ -509,10 +532,9 @@ export default function SessionDetailScreen() {
     updateTimers();
 
     // Only run the 1-second interval if there are active countdowns needed
-    // (e.g. pending trainer accept timeout, trainer arrived grace period, or workout running)
+    // (pending trainer accept timeout, or workout running).
     const needsSecondInterval =
       (role === 'trainer' && currentStatus === 'booked') ||
-      currentStatus === 'trainer_arrived' ||
       currentStatus === 'workout_started';
 
     if (!needsSecondInterval) {
@@ -818,6 +840,44 @@ export default function SessionDetailScreen() {
     }
   };
 
+  // Cancellation is available to the client from the moment the booking exists,
+  // including while waiting for trainer acceptance (then it is always a free refund).
+  const canCancelBooking = role === 'customer' && !isMissed && !isCancelled && booking?.status === 'upcoming' &&
+    !['workout_started', 'workout_completed', 'trainer_report_submitted', 'customer_review_pending', 'session_closed'].includes(currentStatus);
+
+  const requestCancelBooking = () => {
+    const mins = getMinutesToSession();
+    const policy = !isAccepted
+      ? 'Free cancellation. Your credit will be immediately refunded to your wallet.'
+      : mins >= 60
+        ? 'Free cancellation. Your credits will be fully refunded.'
+        : mins >= 30
+          ? 'Late cancellation: half of the session rate will be charged.'
+          : 'Very late cancellation: the full session rate will be charged and no refund will be given.';
+    Alert.alert('Cancel Booking?', policy, [
+      { text: 'Keep Booking', style: 'cancel' },
+      {
+        text: 'Cancel Booking',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const store = useBookingStore.getState();
+            if (store.bookings.some(b => b.id === booking!.id)) {
+              await store.cancelSession(booking!.id);
+            } else {
+              await Database.cancelBooking(user?.id || '', booking!.id);
+              store.syncFromDB();
+              broadcastBookingUpdate(booking!.id, 'cancelled');
+            }
+            router.back();
+          } catch (e: any) {
+            Alert.alert('Error', e.message || 'Could not cancel booking');
+          }
+        },
+      },
+    ]);
+  };
+
   // Submit VIRLA Standard Post-Session Health & Limitation Report
   const handleHealthReportSubmit = async (reportData: any) => {
     try {
@@ -972,7 +1032,6 @@ export default function SessionDetailScreen() {
   };
 
   const distVal = getCalculatedDistance();
-  const remainingDistance = distVal.toFixed(1);
   const remainingEta =
     currentStatus === 'trainer_arrived' || distVal < 0.05
       ? 0
@@ -1822,15 +1881,9 @@ export default function SessionDetailScreen() {
                   />
                 </View>
 
-                {/* Tracking ETA Indicators */}
-                {currentStatus === 'trainer_travelling' && (
+                {/* Timing stays on the trainer's own navigation view only */}
+                {currentStatus === 'trainer_travelling' && role === 'trainer' && (
                   <View className="flex-row divide-x divide-slate-900 border-t border-slate-900 bg-slate-900/20">
-                    {role === 'trainer' && (
-                      <View className="flex-1 p-4 items-center">
-                        <Text className="text-slate-400 text-xs font-bold uppercase tracking-wider">Distance Remaining</Text>
-                        <Text className="text-white text-base font-black mt-0.5">{remainingDistance} km</Text>
-                      </View>
-                    )}
                     <View className="flex-1 p-4 items-center">
                       <Text className="text-slate-400 text-xs font-bold uppercase tracking-wider">Estimated Arrival</Text>
                       <Text className="text-white text-base font-black mt-0.5">~{remainingEta} mins</Text>
@@ -1857,7 +1910,7 @@ export default function SessionDetailScreen() {
                 }}
               >
                 <View className="flex-row gap-4 items-start">
-                  <AvatarImage uri={booking.trainerPhoto} className="w-14 h-14 rounded-full border border-zinc-200" />
+                  <AvatarImage uri={booking.trainerPhoto} className="w-14 h-14 rounded-full border border-zinc-200" style={{ width: 56, height: 56 }} />
                   <View className="flex-1">
                     <View className="flex-row items-center gap-1.5 flex-wrap">
                       <Text className="text-zinc-950 text-base font-extrabold">Coach {booking.trainerName}</Text>
@@ -1956,6 +2009,19 @@ export default function SessionDetailScreen() {
                   )}
                 </View>
 
+                {/* Cancel Booking — visible immediately, before trainer acceptance too */}
+                {canCancelBooking && (
+                  <Pressable
+                    onPress={requestCancelBooking}
+                    className="mt-1 py-3.5 rounded-2xl items-center justify-center flex-row gap-2 bg-white border border-rose-200 active:opacity-70"
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel booking"
+                  >
+                    <Feather name="x-circle" size={15} color="#E11D48" />
+                    <Text className="text-rose-600 text-sm font-black tracking-wide">Cancel Booking</Text>
+                  </Pressable>
+                )}
+
                 {/* Helper text if Call is disabled */}
                 {(currentStatus === 'session_closed' || booking?.status === 'completed') && (
                   <Text className="text-zinc-500 text-xs font-semibold text-center mt-1 leading-relaxed">
@@ -1982,50 +2048,6 @@ export default function SessionDetailScreen() {
                     Direct communications unlock as soon as your coach accepts the session.
                   </Text>
                 )}
-              </View>
-            )}
-
-            {/* Client cancel booking: Always available while booking is upcoming and not started/completed */}
-            {role === 'customer' && !isMissed && !isCancelled && booking?.status === 'upcoming' &&
-              !['workout_started', 'workout_completed', 'trainer_report_submitted', 'customer_review_pending', 'session_closed'].includes(currentStatus) && (
-              <View className="mt-2 mb-4">
-                <Pressable
-                  onPress={() => {
-                    const mins = getMinutesToSession();
-                    const policy = !isAccepted
-                      ? 'Free cancellation. Your credit will be immediately refunded to your wallet.'
-                      : mins >= 60
-                        ? 'Free cancellation. Your credits will be fully refunded.'
-                        : mins >= 30
-                          ? 'Late cancellation: half of the session rate will be charged.'
-                          : 'Very late cancellation: the full session rate will be charged and no refund will be given.';
-                    Alert.alert('Cancel Booking?', policy, [
-                      { text: 'Keep Booking', style: 'cancel' },
-                      {
-                        text: 'Cancel Booking',
-                        style: 'destructive',
-                        onPress: async () => {
-                          try {
-                            const store = useBookingStore.getState();
-                            if (store.bookings.some(b => b.id === booking!.id)) {
-                              await store.cancelSession(booking!.id);
-                            } else {
-                              await Database.cancelBooking(user?.id || '', booking!.id);
-                              store.syncFromDB();
-                              broadcastBookingUpdate(booking!.id, 'cancelled');
-                            }
-                            router.back();
-                          } catch (e: any) {
-                            Alert.alert('Error', e.message || 'Could not cancel booking');
-                          }
-                        },
-                      },
-                    ]);
-                  }}
-                  className="py-4 rounded-2xl items-center justify-center bg-white border border-rose-200"
-                >
-                  <Text className="text-rose-600 text-sm font-black tracking-wide">Cancel Booking</Text>
-                </Pressable>
               </View>
             )}
 
@@ -2237,10 +2259,6 @@ export default function SessionDetailScreen() {
                   <View className="flex-1">
                     <Text className="text-white text-xs font-black uppercase tracking-wider">Client check-in security OTP</Text>
                     <Text className="text-zinc-500 text-[8px] font-bold mt-0.5">Enter the 6-digit code provided by the client.</Text>
-                  </View>
-                  <View className="bg-amber-950/40 border border-amber-900/30 px-3.5 py-1.5 rounded-full flex-row items-center gap-1.5 shadow-sm">
-                    <Feather name="clock" size={10} color="#F59E0B" />
-                    <Text className="text-amber-500 text-[9px] font-black">{formatTime(graceTimeLeft)}</Text>
                   </View>
                 </View>
 
@@ -2737,38 +2755,29 @@ export default function SessionDetailScreen() {
               {/* Live Distance & ETA Strip */}
               <View className="flex-row items-center justify-between bg-slate-800/80 border border-slate-700/70 rounded-2xl px-4 py-3">
                 {role === 'trainer' ? (
-                  <>
-                    <View className="flex-row items-center gap-2.5">
-                      <View className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 items-center justify-center">
-                        <Ionicons name="navigate" size={18} color="#10B981" />
-                      </View>
-                      <View>
-                        <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Distance</Text>
-                        <Text className="text-white text-base font-black">{remainingDistance} km</Text>
-                      </View>
-                    </View>
-
-                    <View className="h-8 w-[1px] bg-slate-700" />
-
-                    <View className="items-end">
-                      <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Est. Arrival</Text>
-                      <Text className="text-emerald-400 text-base font-black">~{remainingEta} mins</Text>
-                    </View>
-                  </>
-                ) : (
                   <View className="flex-row items-center justify-between flex-1">
                     <View className="flex-row items-center gap-2.5">
                       <View className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 items-center justify-center">
                         <Ionicons name="navigate" size={18} color="#10B981" />
                       </View>
                       <View>
-                        <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Live Coach Route</Text>
-                        <Text className="text-white text-xs font-bold">On the way to your venue</Text>
+                        <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Navigating to Client Venue</Text>
+                        <Text className="text-white text-xs font-bold">Live route active</Text>
                       </View>
                     </View>
                     <View className="items-end">
                       <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Est. Arrival</Text>
                       <Text className="text-emerald-400 text-base font-black">~{remainingEta} mins</Text>
+                    </View>
+                  </View>
+                ) : (
+                  <View className="flex-row items-center gap-2.5 flex-1">
+                    <View className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 items-center justify-center">
+                      <Ionicons name="navigate" size={18} color="#10B981" />
+                    </View>
+                    <View>
+                      <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Live Coach Route</Text>
+                      <Text className="text-white text-xs font-bold">On the way to your venue</Text>
                     </View>
                   </View>
                 )}

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Platform, Pressable } from 'react-native';
 import type { GestureResponderEvent, PressableProps, StyleProp, ViewStyle } from 'react-native';
 

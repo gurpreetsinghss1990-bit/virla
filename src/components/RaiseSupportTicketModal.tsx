@@ -1,5 +1,5 @@
 import { Loading } from './Loading';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, Alert } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

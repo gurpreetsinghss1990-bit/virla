@@ -113,19 +113,22 @@ export const ClientVirlaPassCard = React.memo(function ClientVirlaPassCard({
   }
 
   return (
-    <View
-      style={{
-        borderRadius: 24,
-        padding: 20,
-        backgroundColor: '#FFFFFF',
-        borderWidth: 2,
-        borderColor: 'rgba(15, 23, 42, 0.7)',
-        position: 'relative',
-        overflow: 'hidden',
-        marginBottom: 16,
-        ...softShadow({ color: '#0F172A', opacity: 0.1, radius: 14, offsetY: 4 }),
-      }}
-    >
+    <Pressable onPress={onOpenWallet} style={{ marginBottom: 16 }}>
+      {({ pressed }) => (
+        <View style={{ opacity: pressed ? 0.96 : 1 }}>
+          <View
+            style={{
+              borderRadius: 24,
+              padding: 20,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 2,
+              borderColor: 'rgba(15, 23, 42, 0.7)',
+              position: 'relative',
+              overflow: 'hidden',
+              zIndex: 2,
+              ...softShadow({ color: '#0F172A', opacity: 0.1, radius: 14, offsetY: 4 }),
+            }}
+          >
       <Svg width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
         <Defs>
           <LinearGradient id="passCardBg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -190,39 +193,6 @@ export const ClientVirlaPassCard = React.memo(function ClientVirlaPassCard({
           </Text>
         </Pressable>
 
-        <Pressable
-          onPress={onOpenWallet}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 16,
-            backgroundColor: '#FFFFFF',
-            borderWidth: 1,
-            borderColor: 'rgba(226, 232, 240, 0.9)',
-            alignItems: 'center',
-            justifyContent: 'center',
-            ...softShadow({ color: '#0F172A', opacity: 0.08, radius: 8, offsetY: 2 }),
-          }}
-        >
-          <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-            <Rect x={3} y={3} width={7} height={7} rx={1.8} stroke="#0F172A" strokeWidth={2.4} />
-            <Rect x={14} y={3} width={7} height={7} rx={1.8} stroke="#0F172A" strokeWidth={2.4} />
-            <Rect x={14} y={14} width={7} height={7} rx={1.8} stroke="#0F172A" strokeWidth={2.4} />
-            <Path d="M3 14h3v3H3zM7 17h3v3H7zM3 18h1v3H3zM10 14h1v1h-1zM18 10v1h1v-1z" stroke="#0F172A" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-        </Pressable>
-      </View>
-
-      <View
-        style={{
-          height: 1,
-          width: '100%',
-          backgroundColor: 'rgba(15, 23, 42, 0.12)',
-          marginVertical: 14,
-        }}
-      />
-
-      <View className="flex-row justify-between items-end z-10 pt-0.5">
         <Pressable onPress={playCreditsLayerBounce} className="flex-row items-center">
           <Reanimated.View
             style={[
@@ -280,44 +250,133 @@ export const ClientVirlaPassCard = React.memo(function ClientVirlaPassCard({
               </Reanimated.View>
             </View>
 
-            <View className="ml-2.5">
+            <View className="ml-2.5 flex-row items-baseline gap-1">
               <Text
-                style={{ fontFamily: 'Outfit_700Bold', color: '#0F172A' }}
-                className="text-xl font-bold tracking-tight"
+                style={{ fontFamily: 'Outfit_800ExtraBold', color: '#0F172A', fontSize: 26, lineHeight: 30 }}
+                className="font-extrabold tracking-tight"
               >
-                {effectiveCredits} Credits
+                {effectiveCredits}
               </Text>
               <Text
-                style={{ fontFamily: 'Outfit_500Medium' }}
-                className="text-[#64748B] text-[10px] mt-0.5"
+                style={{ fontFamily: 'Outfit_600SemiBold', color: '#334155', fontSize: 14, lineHeight: 18 }}
               >
-                Concierge Sessions
+                Credits
               </Text>
             </View>
           </Reanimated.View>
         </Pressable>
+      </View>
 
-        <View className="items-end">
-          <Text
-            style={{ fontFamily: 'Outfit_700Bold' }}
-            className="text-slate-500 text-[10px] uppercase tracking-wider"
+      <View
+        style={{
+          height: 1,
+          width: '100%',
+          backgroundColor: 'rgba(15, 23, 42, 0.12)',
+          marginVertical: 14,
+        }}
+      />
+
+      <View className="flex-row justify-between items-end z-10 pt-0.5">
+        <Pressable
+          onPress={onOpenWallet}
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 16,
+            backgroundColor: '#FFFFFF',
+            borderWidth: 1,
+            borderColor: 'rgba(226, 232, 240, 0.9)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            ...softShadow({ color: '#0F172A', opacity: 0.08, radius: 8, offsetY: 2 }),
+          }}
+        >
+          <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
+            <Rect x={3} y={3} width={7} height={7} rx={1.8} stroke="#0F172A" strokeWidth={2.4} />
+            <Rect x={14} y={3} width={7} height={7} rx={1.8} stroke="#0F172A" strokeWidth={2.4} />
+            <Rect x={14} y={14} width={7} height={7} rx={1.8} stroke="#0F172A" strokeWidth={2.4} />
+            <Path d="M3 14h3v3H3zM7 17h3v3H7zM3 18h1v3H3zM10 14h1v1h-1zM18 10v1h1v-1z" stroke="#0F172A" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        </Pressable>
+
+        <View className="items-end shrink-0 justify-end">
+          <Pressable
+            onPress={onOpenWallet}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={{ alignSelf: 'flex-end' }}
           >
-            VALID TILL
-          </Text>
-          <Text
-            style={{ fontFamily: 'Outfit_600SemiBold' }}
-            className="text-slate-700 text-xs font-semibold mt-0.5"
-          >
-            {validTillText}
-          </Text>
-          <Pressable onPress={onOpenWallet} className="flex-row items-center gap-1 mt-1">
-            <Text style={{ fontFamily: 'Outfit_700Bold' }} className="text-[#E11D48] text-xs font-bold">
-              View Wallet
-            </Text>
-            <Feather name="arrow-right" size={13} color="#E11D48" />
+            {({ pressed }) => (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'nowrap',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: 6,
+                  opacity: pressed ? 0.6 : 1,
+                }}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: 'Outfit_700Bold',
+                    color: '#E11D48',
+                    fontSize: 20,
+                    lineHeight: 24,
+                    letterSpacing: 0.3,
+                    includeFontPadding: false,
+                    flexShrink: 0,
+                  }}
+                >
+                  View Wallet
+                </Text>
+                <Feather name="arrow-right" size={21} color="#E11D48" style={{ flexShrink: 0 }} />
+              </View>
+            )}
           </Pressable>
         </View>
       </View>
-    </View>
+          </View>
+
+          {/* Subtle extended dark tab flowing full-width with the Virla Pass card curve */}
+          <View
+            style={{
+              marginTop: -24,
+              paddingTop: 24,
+              paddingBottom: 4,
+              paddingHorizontal: 18,
+              marginHorizontal: 0,
+              backgroundColor: '#05070B',
+              borderBottomLeftRadius: 24,
+              borderBottomRightRadius: 24,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              zIndex: 1,
+            }}
+          >
+            <View
+              style={{
+                width: 3.5,
+                height: 3.5,
+                borderRadius: 2,
+                backgroundColor: '#FFFFFF',
+              }}
+            />
+            <Text
+              style={{
+                fontFamily: 'Outfit_500Medium',
+                fontSize: 10.5,
+                letterSpacing: 0.6,
+                color: '#FFFFFF',
+              }}
+            >
+              Valid till :  {validTillText}
+            </Text>
+          </View>
+        </View>
+      )}
+    </Pressable>
   );
 });
