@@ -1327,8 +1327,8 @@ export default function HomeScreen() {
             scrollEventThrottle={16}
           >
             <ReanimatedAnimated.View
-              style={animatedDashboardStyle}
-              className="px-5 pt-3 gap-6"
+              style={[animatedDashboardStyle, { paddingHorizontal: 20, paddingTop: 12, gap: 24 }]}
+              className="px-5 pt-3"
             >
           {/* ==================== CLIENT MODE DASHBOARD ==================== */}
           {(role === 'customer' || role === 'admin') && (
