@@ -4,6 +4,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { Image as ExpoImage } from 'expo-image';
 import { NativeDivider } from '../NativeDivider';
 import { softShadow } from '../../utils/shadows';
+import { getBookingDisplayAddress } from '../../utils/LocationParser';
 
 interface ClientUpcomingSessionSectionProps {
   upcomingBookings: any[];
@@ -101,7 +102,7 @@ export const ClientUpcomingSessionSection: React.FC<ClientUpcomingSessionSection
                       Home
                     </Text>
                     <Text numberOfLines={1} style={{ fontFamily: 'Inter_500Medium', fontSize: 11, color: '#64748B', marginTop: 1 }}>
-                      {bookingData.address ? bookingData.address.split(',')[0] : 'Doorstep Venue'}
+                      {getBookingDisplayAddress(bookingData.address, 'Doorstep Venue')}
                     </Text>
                   </View>
                 </View>
