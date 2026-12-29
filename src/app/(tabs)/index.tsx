@@ -641,7 +641,8 @@ export default function HomeScreen() {
   ), [trainerBookings]);
 
   const newRequestBookings = useMemo(() => trainerBookings.filter(b =>
-    b.timelineStatus === 'booked'
+    b.status === 'upcoming' &&
+    (b.timelineStatus === 'booked' || b.timelineStatus === 'trainer_assigned')
   ), [trainerBookings]);
 
   const confirmedBookings = useMemo(() => trainerBookings.filter(b =>
