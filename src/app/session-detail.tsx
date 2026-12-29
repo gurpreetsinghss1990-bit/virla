@@ -1582,22 +1582,22 @@ export default function SessionDetailScreen() {
                 <View className="gap-3.5">
                   <View className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
                     <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Workout Type</Text>
-                    <Text className="text-zinc-950 text-sm font-black">{getDisplayWorkoutTitle(booking.workoutTitle)}</Text>
+                    <Text style={{ flex: 1, textAlign: 'right', paddingRight: 2 }} className="text-zinc-950 text-sm font-black">{getDisplayWorkoutTitle(booking.workoutTitle)}</Text>
                   </View>
-                  <View className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Date</Text>
-                    <Text className="text-zinc-950 text-sm font-black">
+                  <View style={{ gap: 12 }} className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
+                    <Text style={{ flexShrink: 0, paddingRight: 2 }} className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Date</Text>
+                    <Text style={{ flex: 1, textAlign: 'right', paddingRight: 2 }} className="text-zinc-950 text-sm font-black">
                       {formatToDDMMYYYY(booking.date)}
                     </Text>
                   </View>
-                  <View className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Time</Text>
-                    <Text className="text-zinc-950 text-sm font-black">{booking.time}</Text>
+                  <View style={{ gap: 12 }} className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
+                    <Text style={{ flexShrink: 0, paddingRight: 2 }} className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Time</Text>
+                    <Text style={{ flex: 1, textAlign: 'right', paddingRight: 2 }} className="text-zinc-950 text-sm font-black">{booking.time}</Text>
                   </View>
                   {role !== 'trainer' && (
-                    <View className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                      <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Duration</Text>
-                      <Text className="text-zinc-950 text-sm font-black">{booking.durationMinutes || 60} Mins</Text>
+                    <View style={{ gap: 12 }} className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
+                      <Text style={{ flexShrink: 0, paddingRight: 2 }} className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Duration</Text>
+                      <Text style={{ flex: 1, textAlign: 'right', paddingRight: 2 }} className="text-zinc-950 text-sm font-black">{booking.durationMinutes || 60} Mins</Text>
                     </View>
                   )}
                   {role === 'trainer' && (
@@ -1974,27 +1974,6 @@ export default function SessionDetailScreen() {
                     <Text className={`text-sm font-black tracking-wide ${isMissed || isCancelled ? 'text-zinc-500' : 'text-white'}`}>Message Coach</Text>
                   </Pressable>
 
-                  {/* Secure Call */}
-                  {currentStatus !== 'session_closed' && booking?.status !== 'completed' && (
-                    <View className="flex-1">
-                      <Pressable
-                        onPress={
-                          isMissed
-                            ? () => Alert.alert('Session Missed', 'This session has been marked as missed and communications are closed.')
-                            : isCancelled
-                              ? () => Alert.alert('Session Cancelled', 'This session has been cancelled and communications are closed.')
-                              : !isAccepted
-                                ? () => Alert.alert('Security Lock', 'Waiting for Trainer Acceptance. Secure communications will unlock after a coach confirms.')
-                                : (getMinutesToSession() <= 60 ? handleCall : undefined)
-                        }
-                        className={`py-4 rounded-2xl items-center justify-center flex-row gap-2.5 shadow-sm ${(!isMissed && !isCancelled && isAccepted && getMinutesToSession() <= 60) ? 'bg-zinc-950 border border-zinc-900' : 'bg-zinc-100 border border-zinc-200 opacity-60'
-                          }`}
-                      >
-                        <Feather name="phone" size={16} color={(!isMissed && !isCancelled && isAccepted && getMinutesToSession() <= 60) ? 'white' : '#6B7280'} />
-                        <Text className={`text-sm font-black tracking-wide ${(!isMissed && !isCancelled && isAccepted && getMinutesToSession() <= 60) ? 'text-white' : 'text-zinc-500'}`}>Direct Call</Text>
-                      </Pressable>
-                    </View>
-                  )}
                 </View>
 
                 {/* Cancel Booking — visible immediately, before trainer acceptance too */}
@@ -2047,19 +2026,9 @@ export default function SessionDetailScreen() {
                 </View>
 
                 <View className="flex-row justify-between">
-                  {currentStatus !== 'session_closed' && booking?.status !== 'completed' && (
-                    <Pressable
-                      onPress={isPendingDetails ? () => Alert.alert('Security Lock', 'Communication channel opens 5 hours prior to session.') : handleCall}
-                      className="w-[30%] bg-zinc-950 py-3.5 rounded-2xl items-center justify-center flex-row gap-1.5 shadow-sm"
-                    >
-                      <Feather name="phone" size={14} color="white" />
-                      <Text className="text-white text-xs font-bold uppercase">Call Client</Text>
-                    </Pressable>
-                  )}
-
                   <Pressable
                     onPress={isPendingDetails ? () => Alert.alert('Security Lock', 'Communication channel opens 5 hours prior to session.') : handleMessage}
-                    className={`${(currentStatus === 'session_closed' || booking?.status === 'completed') ? 'w-full' : 'w-[30%]'} bg-zinc-950 py-3.5 rounded-2xl items-center justify-center flex-row gap-1.5 shadow-sm`}
+                    className={`${(currentStatus === 'session_closed' || booking?.status === 'completed') ? 'w-full' : 'w-[48%]'} bg-zinc-950 py-3.5 rounded-2xl items-center justify-center flex-row gap-1.5 shadow-sm`}
                   >
                     <Feather name="message-square" size={14} color="white" />
                     <Text className="text-white text-xs font-bold uppercase">Chat Board</Text>

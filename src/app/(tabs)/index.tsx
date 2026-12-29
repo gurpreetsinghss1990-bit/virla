@@ -1672,32 +1672,6 @@ export default function HomeScreen() {
                           </Pressable>
 
                           <Pressable
-                            onPress={() => {
-                              if (getMinutesToSession(nextSession) <= 60) {
-                                setNativeAlertState({
-                                  visible: true,
-                                  title: 'Secure Call',
-                                  message: 'Connecting call to customer using masked calling...',
-                                  confirmText: 'OK',
-                                  onConfirm: () => setNativeAlertState(prev => ({ ...prev, visible: false })),
-                                });
-                              } else {
-                                setNativeAlertState({
-                                  visible: true,
-                                  title: 'Call Locked',
-                                  message: 'Calling will be available 60 minutes before the session.',
-                                  confirmText: 'OK',
-                                  onConfirm: () => setNativeAlertState(prev => ({ ...prev, visible: false })),
-                                });
-                              }
-                            }}
-                            className="flex-1 min-w-[80px] bg-zinc-900 border border-zinc-800 py-2.5 rounded-xl items-center flex-row justify-center gap-1.5 px-2"
-                          >
-                            <Feather name="phone" size={12} color="white" />
-                            <Text numberOfLines={1} className="text-white text-[11px] font-semibold uppercase">Call Client</Text>
-                          </Pressable>
-
-                          <Pressable
                             onPress={() => navigateSafely({ pathname: '/communication', params: { id: nextSession.id } })}
                             className="flex-1 min-w-[80px] bg-zinc-900 border border-zinc-800 py-2.5 rounded-xl items-center flex-row justify-center gap-1.5 px-2"
                           >

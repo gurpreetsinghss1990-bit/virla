@@ -70,20 +70,29 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
           </View>
 
           {/* Pricing/Credits summary */}
-          <View className="bg-zinc-50 p-4.5 rounded-2xl gap-3">
-            <View className="flex-row justify-between items-center">
-              <Text className="text-zinc-500 text-xs font-semibold">Current Session (1 Person)</Text>
-              <Text className="text-zinc-900 text-xs font-extrabold">1 Credit</Text>
-            </View>
-            <View className="flex-row justify-between items-center">
-              <Text className="text-zinc-500 text-xs font-semibold">Upgraded Session (2 People)</Text>
-              <Text className="text-zinc-900 text-xs font-extrabold">2 Credits</Text>
-            </View>
-            <NativeDivider color="#E4E4E7" className="my-0.5" />
-            <View className="flex-row justify-between items-center">
-              <Text className="text-zinc-950 text-xs font-black">Additional Cost</Text>
-              <Text className="text-[#E11D48] text-xs font-black">1 Credit</Text>
-            </View>
+          <View
+            style={{
+              backgroundColor: '#F8FAFC',
+              borderColor: '#E2E8F0',
+              borderWidth: 1,
+              borderRadius: 16,
+              padding: 16,
+              gap: 10,
+            }}
+          >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 2 }}>
+                <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 13, color: '#64748B' }}>Current Session (1 Person)</Text>
+                <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 13, color: '#0F172A' }}>1 Credit</Text>
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 2 }}>
+                <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 13, color: '#64748B' }}>Upgraded Session (2 People)</Text>
+                <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 13, color: '#0F172A' }}>2 Credits</Text>
+              </View>
+              <NativeDivider color="#E4E4E7" className="my-1" />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 2 }}>
+                <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 13.5, color: '#0F172A' }}>Additional Cost</Text>
+                <Text style={{ fontFamily: 'Outfit_800ExtraBold', fontSize: 13.5, color: '#E11D48' }}>1 Credit</Text>
+              </View>
           </View>
 
           {/* Inputs Section if they have credits */}
@@ -115,12 +124,23 @@ export const AddPartnerModal: React.FC<AddPartnerModalProps> = ({
             </View>
           ) : (
             /* Warning Banner if insufficient credits */
-            <View className="bg-red-50 border border-red-100 p-4.5 rounded-2xl gap-3">
-              <View className="flex-row items-center gap-2.5">
-                <Feather name="alert-triangle" size={16} color="#EF4444" />
-                <Text className="text-red-800 text-xs font-extrabold uppercase">Not Enough Credits</Text>
+            <View
+              style={{
+                backgroundColor: '#FEF2F2',
+                borderColor: '#FECACA',
+                borderWidth: 1,
+                borderRadius: 16,
+                padding: 16,
+                gap: 8,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Feather name="alert-triangle" size={16} color="#DC2626" />
+                <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 12, letterSpacing: 0.5, color: '#991B1B', textTransform: 'uppercase' }}>
+                  Not Enough Credits
+                </Text>
               </View>
-              <Text className="text-red-600 text-[11px] font-semibold leading-relaxed">
+              <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 12, lineHeight: 18, color: '#DC2626' }}>
                 You need 1 additional credit to add a partner to this session. Your wallet has {creditsBalance} credits.
               </Text>
             </View>
