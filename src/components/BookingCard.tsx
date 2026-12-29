@@ -908,9 +908,17 @@ export const BookingCard = React.memo(function BookingCard({ booking, onOpenSupp
           ) : (
             <Pressable
               onPress={handleViewDetails}
-              className="flex-1 py-3 rounded-xl items-center justify-center bg-[#101828] border border-[#101828]"
+              style={{
+                width: '100%',
+                paddingVertical: 12,
+                paddingHorizontal: 16,
+                borderRadius: 12,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: '#101828',
+              }}
             >
-              <Text className="text-white text-xs font-black uppercase tracking-wider">View Summary</Text>
+              <Text numberOfLines={1} className="text-white text-xs font-black uppercase tracking-wider">View Summary</Text>
             </Pressable>
           )
         ) : (

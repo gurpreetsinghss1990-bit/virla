@@ -764,7 +764,7 @@ export function mapNotificationItem(row: any): NotificationItem {
     title: row.title,
     body: body,
     read: row.read ?? false,
-    timestamp: row.timestamp || '',
+    timestamp: (row.timestamp && row.timestamp !== 'Just now') ? row.timestamp : (row.created_at || row.timestamp || ''),
     group: row.group || 'today',
     icon: row.icon || '',
     type,
@@ -3866,7 +3866,7 @@ requested assignment: Reassignment attempt via ${trainer?.action || 'timeout'}`)
       ...item,
       id: generateUUID('notify'),
       read: false,
-      timestamp: 'Just now',
+      timestamp: new Date().toISOString(),
       group: 'today'
     };
     this.schema.notifications.unshift(newNotify);

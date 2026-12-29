@@ -656,7 +656,7 @@ export default function HomeScreen() {
   const serverNow = getCurrentServerTime();
   
   const activeSession = sortedConfirmed.find(b => 
-    isSessionGenuinelyActive(b, serverNow)
+    isSessionGenuinelyActive(b, serverNow) || b.timelineStatus === 'workout_completed'
   );
 
   const nextSession = sortedConfirmed.find(b => {
@@ -1260,7 +1260,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaViewWrapper>
       {/* Dynamic Header */}
-      <View className="h-16 flex-row items-center justify-between px-5 bg-[#FCF5F5]">
+      <View className="h-16 flex-row items-center justify-between px-5 bg-[#FAFAFC]">
         <View className="relative flex-row items-center">
           <Pressable
             onPressIn={handlePressIn}
@@ -1393,7 +1393,7 @@ export default function HomeScreen() {
       {loading ? (
         <SkeletonLoader layout="home" />
       ) : (
-        <View className="flex-1 bg-[#FCF5F5]">
+        <View className="flex-1 bg-[#FAFAFC]">
           {activeBooking && (role === 'customer' || role === 'admin') && (
             <ClientLiveUpdateBanner
               activeBooking={activeBooking}
@@ -1404,7 +1404,7 @@ export default function HomeScreen() {
           <ReanimatedAnimated.ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 140 }}
-            className="bg-[#FCF5F5] flex-1"
+            className="bg-[#FAFAFC] flex-1"
             scrollEventThrottle={16}
           >
             <ReanimatedAnimated.View
@@ -1651,26 +1651,6 @@ export default function HomeScreen() {
 
                       {nextSession.timelineStatus !== 'workout_started' && (
                         <View className="flex-row gap-2 flex-wrap">
-                          <Pressable
-                            onPress={() => {
-                              if (SessionEngine.isTravelWindowOpen(nextSession)) {
-                                navigateSafely({ pathname: '/session-detail', params: { id: nextSession.id, openMap: 'true' } });
-                              } else {
-                                setNativeAlertState({
-                                  visible: true,
-                                  title: 'Travel Window Locked ⚠️',
-                                  message: 'You can start travel and view the navigation map 30 minutes before the scheduled session.',
-                                  confirmText: 'OK',
-                                  onConfirm: () => setNativeAlertState(prev => ({ ...prev, visible: false })),
-                                });
-                              }
-                            }}
-                            className="flex-1 min-w-[80px] bg-zinc-900 border border-zinc-800 py-2.5 rounded-xl items-center flex-row justify-center gap-1.5 px-2"
-                          >
-                            <Feather name="navigation" size={12} color="white" />
-                            <Text numberOfLines={1} className="text-white text-[11px] font-semibold uppercase">Navigate</Text>
-                          </Pressable>
-
                           <Pressable
                             onPress={() => navigateSafely({ pathname: '/communication', params: { id: nextSession.id } })}
                             className="flex-1 min-w-[80px] bg-zinc-900 border border-zinc-800 py-2.5 rounded-xl items-center flex-row justify-center gap-1.5 px-2"
@@ -2031,7 +2011,7 @@ export default function HomeScreen() {
 function SafeAreaViewWrapper({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ flex: 1, backgroundColor: '#FCF5F5', paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: '#FAFAFC', paddingTop: insets.top }}>
       {children}
     </View>
   );

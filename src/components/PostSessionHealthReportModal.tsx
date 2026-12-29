@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, KeyboardAvoidingView, Platform, Alert,  } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, Text, Pressable, ScrollView, TextInput, Platform, Alert, Dimensions, Keyboard } from 'react-native';
+import { NativeSheet } from './NativeSheet';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { Booking } from '../types';
-import { NativeSheet } from './NativeSheet';
 
 interface PostSessionHealthReportModalProps {
   visible: boolean;
@@ -43,8 +43,22 @@ export function PostSessionHealthReportModal({
   onClose,
   onSubmit,
 }: PostSessionHealthReportModalProps) {
+  const sheetHeight = Math.round(Dimensions.get('window').height * 0.88);
+  const scrollRef = useRef<ScrollView>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const s1 = Keyboard.addListener(showEvt, (e) => setKeyboardHeight(e.endCoordinates?.height || 280));
+    const s2 = Keyboard.addListener(hideEvt, () => setKeyboardHeight(0));
+    return () => {
+      s1.remove();
+      s2.remove();
+    };
+  }, []);
   // Q1. Current health (multi-select)
-  const [selectedHealthStatus, setSelectedHealthStatus] = useState<string[]>(['Feeling well']);
+  const [selectedHealthStatus, setSelectedHealthStatus] = useState<string[]>([]);
 
   // Q2. Injury or physical limitation (yes/no)
   const [hasInjury, setHasInjury] = useState<boolean>(false);
@@ -70,7 +84,7 @@ export function PostSessionHealthReportModal({
   const toggleHealthStatus = (opt: string) => {
     setSelectedHealthStatus((prev) => {
       if (opt === 'Feeling well') {
-        return ['Feeling well'];
+        return prev.includes('Feeling well') ? [] : ['Feeling well'];
       }
       const filtered = prev.filter((i) => i !== 'Feeling well');
       if (filtered.includes(opt)) {
@@ -139,78 +153,87 @@ export function PostSessionHealthReportModal({
 
   return (
     <NativeSheet visible={visible} onClose={onClose} fullHeight backgroundColor="#FFFFFF">
-            <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-              className="bg-white"
+            <View
+              style={{ height: sheetHeight, width: '100%', backgroundColor: '#FFFFFF' }}
             >
               {/* Header */}
-              <View className="px-6 pt-5 pb-4 border-b border-zinc-100 flex-row items-center justify-between bg-white">
-                <View className="flex-1 pr-3">
-                  <View className="flex-row items-center gap-2">
-                    <View className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                    <Text className="text-[10px] font-black uppercase tracking-wider text-rose-600">
-                      Mandatory Post-Session Update
-                    </Text>
-                  </View>
-                  <Text className="text-zinc-950 text-base font-extrabold mt-1">
+              <View
+                style={{
+                  paddingTop: 14,
+                  paddingBottom: 10,
+                  paddingHorizontal: 18,
+                  backgroundColor: '#FFFFFF',
+                  borderBottomWidth: 1,
+                  borderBottomColor: '#E2E8F0',
+                }}
+                className="flex-row items-center justify-between"
+              >
+                <View className="flex-1 pr-2">
+                  <Text numberOfLines={1} style={{ fontFamily: 'Outfit_700Bold', fontSize: 16, color: '#0F172A' }}>
                     Client Health & Limitation Form
                   </Text>
-                  <Text className="text-zinc-500 text-xs font-medium">
-                    Client: <Text className="font-bold text-zinc-800">{clientName || 'Client'}</Text>
+                  <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 11.5, color: '#64748B', marginTop: 2 }}>
+                    Client: <Text style={{ fontFamily: 'Outfit_600SemiBold', color: '#0F172A' }}>{clientName || 'Client'}</Text>
                   </Text>
                 </View>
                 <Pressable
                   onPress={onClose}
-                  className="w-9 h-9 rounded-full bg-zinc-100 items-center justify-center active:opacity-70"
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    backgroundColor: '#FAFAFC',
+                    borderWidth: 1,
+                    borderColor: '#E2E8F0',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
                 >
-                  <Ionicons name="close" size={20} color="#3F3F46" />
+                  <Ionicons name="close" size={16} color="#0F172A" />
                 </Pressable>
               </View>
 
               {/* Form Body */}
               <ScrollView
+                ref={scrollRef}
+                style={{ flex: 1, backgroundColor: '#FAFAFC' }}
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ padding: 20, paddingBottom: 36, gap: 20 }}
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled={true}
+                contentContainerStyle={{ padding: 20, paddingBottom: keyboardHeight > 0 ? keyboardHeight + 36 : 48, gap: 22 }}
               >
-                {/* Notice banner */}
-                <View className="bg-indigo-50/70 border border-indigo-150 p-3.5 rounded-2xl flex-row items-start gap-2.5">
-                  <Feather name="shield" size={16} color="#4F46E5" style={{ marginTop: 2 }} />
-                  <Text className="text-indigo-950 text-xs font-semibold flex-1 leading-relaxed">
-                    This information is saved to the client&apos;s profile and carried forward as a health alert for the next trainer before their session.
-                  </Text>
-                </View>
-
                 {/* 1. Current Health */}
-                <View className="gap-2.5">
-                  <Text className="text-zinc-950 text-sm font-extrabold">
-                    1. How is the client&apos;s current health?
+                <View style={{ gap: 12 }}>
+                  <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 14, color: '#0F172A' }}>
+                    1. Client&apos;s current health
                   </Text>
-                  <View className="gap-2">
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                     {HEALTH_STATUS_OPTIONS.map((opt) => {
                       const isSelected = selectedHealthStatus.includes(opt);
                       return (
                         <Pressable
                           key={opt}
                           onPress={() => toggleHealthStatus(opt)}
-                          className={`flex-row items-center gap-3 p-3 rounded-xl border ${
-                            isSelected
-                              ? 'bg-rose-50/40 border-[#E11D48]'
-                              : 'bg-zinc-50 border-zinc-200'
-                          }`}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 6,
+                            paddingHorizontal: 16,
+                            paddingVertical: 10,
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            borderColor: isSelected ? '#0F172A' : '#E2E8F0',
+                            backgroundColor: isSelected ? '#0F172A' : '#FFFFFF',
+                          }}
                         >
-                          <View
-                            className={`w-5 h-5 rounded-md border items-center justify-center ${
-                              isSelected
-                                ? 'bg-[#E11D48] border-[#E11D48]'
-                                : 'bg-white border-zinc-300'
-                            }`}
-                          >
-                            {isSelected && <Feather name="check" size={13} color="white" />}
-                          </View>
+                          {isSelected && <Feather name="check" size={13} color="#FFFFFF" />}
                           <Text
-                            className={`text-xs ${
-                              isSelected ? 'font-bold text-zinc-950' : 'font-medium text-zinc-700'
-                            }`}
+                            numberOfLines={1}
+                            style={{
+                              fontFamily: isSelected ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                              fontSize: 13,
+                              color: isSelected ? '#FFFFFF' : '#0F172A',
+                            }}
                           >
                             {opt}
                           </Text>
@@ -221,11 +244,11 @@ export function PostSessionHealthReportModal({
                 </View>
 
                 {/* 2. Injury or Medical Condition */}
-                <View className="gap-2.5">
-                  <Text className="text-zinc-950 text-sm font-extrabold">
-                    2. Does the client have any current injury, medical condition, or physical limitation?
+                <View style={{ gap: 12 }}>
+                  <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 14, color: '#0F172A' }}>
+                    2. Any injury or physical limitation?
                   </Text>
-                  <View className="flex-row gap-3">
+                  <View style={{ flexDirection: 'row', gap: 12 }}>
                     {[
                       { label: 'No', value: false },
                       { label: 'Yes', value: true },
@@ -235,25 +258,39 @@ export function PostSessionHealthReportModal({
                         <Pressable
                           key={btn.label}
                           onPress={() => setHasInjury(btn.value)}
-                          className={`flex-1 flex-row items-center justify-center gap-2 py-3 rounded-xl border ${
-                            isSelected
-                              ? 'bg-rose-50/50 border-[#E11D48]'
-                              : 'bg-zinc-50 border-zinc-200'
-                          }`}
+                          style={{
+                            flex: 1,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 8,
+                            paddingVertical: 13,
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            borderColor: isSelected ? '#0F172A' : '#E2E8F0',
+                            backgroundColor: '#FFFFFF',
+                          }}
                         >
                           <View
-                            className={`w-4 h-4 rounded-full border items-center justify-center ${
-                              isSelected
-                                ? 'bg-[#E11D48] border-[#E11D48]'
-                                : 'bg-white border-zinc-300'
-                            }`}
+                            style={{
+                              width: 16,
+                              height: 16,
+                              borderRadius: 8,
+                              borderWidth: 1.5,
+                              borderColor: isSelected ? '#0F172A' : '#CBD5E1',
+                              backgroundColor: isSelected ? '#0F172A' : '#FFFFFF',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
                           >
-                            {isSelected && <View className="w-1.5 h-1.5 rounded-full bg-white" />}
+                            {isSelected && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' }} />}
                           </View>
                           <Text
-                            className={`text-xs ${
-                              isSelected ? 'font-bold text-zinc-950' : 'font-medium text-zinc-700'
-                            }`}
+                            style={{
+                              fontFamily: isSelected ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                              fontSize: 13,
+                              color: '#0F172A',
+                            }}
                           >
                             {btn.label}
                           </Text>
@@ -313,11 +350,11 @@ export function PostSessionHealthReportModal({
                 </View>
 
                 {/* 3. Exercises to avoid / modify */}
-                <View className="gap-2.5">
-                  <Text className="text-zinc-950 text-sm font-extrabold">
-                    3. Are there any exercises or movements the client should avoid or modify?
+                <View style={{ gap: 12 }}>
+                  <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 14, color: '#0F172A' }}>
+                    3. Exercises to avoid or modify?
                   </Text>
-                  <View className="flex-row gap-3">
+                  <View style={{ flexDirection: 'row', gap: 12 }}>
                     {[
                       { label: 'No', value: false },
                       { label: 'Yes', value: true },
@@ -327,25 +364,39 @@ export function PostSessionHealthReportModal({
                         <Pressable
                           key={btn.label}
                           onPress={() => setHasModifications(btn.value)}
-                          className={`flex-1 flex-row items-center justify-center gap-2 py-3 rounded-xl border ${
-                            isSelected
-                              ? 'bg-rose-50/50 border-[#E11D48]'
-                              : 'bg-zinc-50 border-zinc-200'
-                          }`}
+                          style={{
+                            flex: 1,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 8,
+                            paddingVertical: 13,
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            borderColor: isSelected ? '#0F172A' : '#E2E8F0',
+                            backgroundColor: '#FFFFFF',
+                          }}
                         >
                           <View
-                            className={`w-4 h-4 rounded-full border items-center justify-center ${
-                              isSelected
-                                ? 'bg-[#E11D48] border-[#E11D48]'
-                                : 'bg-white border-zinc-300'
-                            }`}
+                            style={{
+                              width: 16,
+                              height: 16,
+                              borderRadius: 8,
+                              borderWidth: 1.5,
+                              borderColor: isSelected ? '#0F172A' : '#CBD5E1',
+                              backgroundColor: isSelected ? '#0F172A' : '#FFFFFF',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
                           >
-                            {isSelected && <View className="w-1.5 h-1.5 rounded-full bg-white" />}
+                            {isSelected && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' }} />}
                           </View>
                           <Text
-                            className={`text-xs ${
-                              isSelected ? 'font-bold text-zinc-950' : 'font-medium text-zinc-700'
-                            }`}
+                            style={{
+                              fontFamily: isSelected ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                              fontSize: 13,
+                              color: '#0F172A',
+                            }}
                           >
                             {btn.label}
                           </Text>
@@ -355,8 +406,8 @@ export function PostSessionHealthReportModal({
                   </View>
 
                   {hasModifications && (
-                    <View className="gap-1 mt-1">
-                      <Text className="text-zinc-700 text-[11px] font-bold">
+                    <View style={{ gap: 6, marginTop: 4 }}>
+                      <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 12, color: '#475569' }}>
                         Which movements, and why?
                       </Text>
                       <TextInput
@@ -364,8 +415,17 @@ export function PostSessionHealthReportModal({
                         value={exercisesAvoidDetails}
                         onChangeText={setExercisesAvoidDetails}
                         placeholder="e.g. Avoid heavy overhead presses due to right shoulder fatigue"
-                        placeholderTextColor="#A1A1AA"
-                        className="border border-zinc-200 bg-zinc-50 p-3 rounded-xl text-xs font-medium"
+                        placeholderTextColor="#94A3B8"
+                        style={{
+                          borderWidth: 1,
+                          borderColor: '#E2E8F0',
+                          backgroundColor: '#FFFFFF',
+                          padding: 12,
+                          borderRadius: 12,
+                          fontFamily: 'Outfit_400Regular',
+                          fontSize: 13,
+                          color: '#0F172A',
+                        }}
                         multiline
                         numberOfLines={2}
                       />
@@ -374,36 +434,76 @@ export function PostSessionHealthReportModal({
                 </View>
 
                 {/* 4. Changes since previous session */}
-                <View className="gap-2.5">
-                  <Text className="text-zinc-950 text-sm font-extrabold">
-                    4. Has anything changed in the client&apos;s health since the previous session?
+                <View style={{ gap: 12 }}>
+                  <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 14, color: '#0F172A' }}>
+                    4. Any change since last session?
                   </Text>
-                  <View className="gap-2">
-                    {HEALTH_CHANGE_OPTIONS.map((opt) => {
+                  <View style={{ gap: 10 }}>
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      {HEALTH_CHANGE_OPTIONS.slice(0, 2).map((opt) => {
+                        const isSelected = healthChangeStatus === opt;
+                        return (
+                          <Pressable
+                            key={opt}
+                            onPress={() => setHealthChangeStatus(opt)}
+                            style={{
+                              flex: 1,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 6,
+                              paddingHorizontal: 12,
+                              paddingVertical: 13,
+                              borderRadius: 999,
+                              borderWidth: 1,
+                              borderColor: isSelected ? '#0F172A' : '#E2E8F0',
+                              backgroundColor: isSelected ? '#0F172A' : '#FFFFFF',
+                            }}
+                          >
+                            {isSelected && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' }} />}
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                fontFamily: isSelected ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                                fontSize: 12.5,
+                                color: isSelected ? '#FFFFFF' : '#0F172A',
+                              }}
+                            >
+                              {opt}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    {HEALTH_CHANGE_OPTIONS.slice(2).map((opt) => {
                       const isSelected = healthChangeStatus === opt;
                       return (
                         <Pressable
                           key={opt}
                           onPress={() => setHealthChangeStatus(opt)}
-                          className={`flex-row items-center gap-3 p-3 rounded-xl border ${
-                            isSelected
-                              ? 'bg-rose-50/40 border-[#E11D48]'
-                              : 'bg-zinc-50 border-zinc-200'
-                          }`}
+                          style={{
+                            width: '100%',
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 8,
+                            paddingHorizontal: 16,
+                            paddingVertical: 13,
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            borderColor: isSelected ? '#0F172A' : '#E2E8F0',
+                            backgroundColor: isSelected ? '#0F172A' : '#FFFFFF',
+                          }}
                         >
-                          <View
-                            className={`w-4 h-4 rounded-full border items-center justify-center ${
-                              isSelected
-                                ? 'bg-[#E11D48] border-[#E11D48]'
-                                : 'bg-white border-zinc-300'
-                            }`}
-                          >
-                            {isSelected && <View className="w-1.5 h-1.5 rounded-full bg-white" />}
-                          </View>
+                          {isSelected && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' }} />}
                           <Text
-                            className={`text-xs ${
-                              isSelected ? 'font-bold text-zinc-950' : 'font-medium text-zinc-700'
-                            }`}
+                            numberOfLines={1}
+                            style={{
+                              fontFamily: isSelected ? 'Outfit_600SemiBold' : 'Outfit_500Medium',
+                              fontSize: 13,
+                              color: isSelected ? '#FFFFFF' : '#0F172A',
+                            }}
                           >
                             {opt}
                           </Text>
@@ -413,8 +513,8 @@ export function PostSessionHealthReportModal({
                   </View>
 
                   {healthChangeStatus !== 'No change' && (
-                    <View className="gap-1 mt-1">
-                      <Text className="text-zinc-700 text-[11px] font-bold">
+                    <View style={{ gap: 6, marginTop: 4 }}>
+                      <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 12, color: '#475569' }}>
                         Brief details:
                       </Text>
                       <TextInput
@@ -422,8 +522,17 @@ export function PostSessionHealthReportModal({
                         value={healthChangeDetails}
                         onChangeText={setHealthChangeDetails}
                         placeholder="Provide details about the improved, new or worsened concern..."
-                        placeholderTextColor="#A1A1AA"
-                        className="border border-zinc-200 bg-zinc-50 p-3 rounded-xl text-xs font-medium"
+                        placeholderTextColor="#94A3B8"
+                        style={{
+                          borderWidth: 1,
+                          borderColor: '#E2E8F0',
+                          backgroundColor: '#FFFFFF',
+                          padding: 12,
+                          borderRadius: 12,
+                          fontFamily: 'Outfit_400Regular',
+                          fontSize: 13,
+                          color: '#0F172A',
+                        }}
                         multiline
                         numberOfLines={2}
                       />
@@ -432,25 +541,34 @@ export function PostSessionHealthReportModal({
                 </View>
 
                 {/* 5. Important Information for the Next Trainer (Mandatory) */}
-                <View className="gap-2.5">
+                <View style={{ gap: 8 }}>
                   <View className="flex-row items-center justify-between">
-                    <Text className="text-zinc-950 text-sm font-extrabold">
-                      5. Important information for the next trainer
+                    <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 14, color: '#0F172A', flex: 1, paddingRight: 8 }}>
+                      5. Notes for next trainer
                     </Text>
-                    <View className="bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md">
-                      <Text className="text-rose-600 text-[9px] font-black uppercase">Mandatory</Text>
+                    <View style={{ backgroundColor: 'rgba(225, 29, 72, 0.08)', borderWidth: 1, borderColor: 'rgba(225, 29, 72, 0.25)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
+                      <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 9, color: '#E11D48', textTransform: 'uppercase', letterSpacing: 0.6 }}>Mandatory</Text>
                     </View>
                   </View>
-                  <Text className="text-zinc-500 text-xs font-medium -mt-1">
-                    What must the next trainer know before training this client?
-                  </Text>
                   <TextInput
                     maxLength={1200}
                     value={nextTrainerInfo}
                     onChangeText={setNextTrainerInfo}
+                    onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 140)}
                     placeholder="e.g. Excellent core strength. Keep warm-up extended to 8 mins. Focus on mobility before weighted sets."
-                    placeholderTextColor="#A1A1AA"
-                    className="border border-zinc-200 bg-zinc-50 p-3.5 rounded-xl text-xs font-medium min-h-[70px]"
+                    placeholderTextColor="#94A3B8"
+                    style={{
+                      borderWidth: 1,
+                      borderColor: '#E2E8F0',
+                      backgroundColor: '#FFFFFF',
+                      padding: 14,
+                      borderRadius: 14,
+                      fontFamily: 'Outfit_400Regular',
+                      fontSize: 13,
+                      color: '#0F172A',
+                      minHeight: 80,
+                      textAlignVertical: 'top',
+                    }}
                     multiline
                     numberOfLines={3}
                   />
@@ -459,23 +577,32 @@ export function PostSessionHealthReportModal({
                 {/* 6. Trainer Confirmation */}
                 <Pressable
                   onPress={() => setConfirmed(!confirmed)}
-                  className={`p-4 rounded-2xl border flex-row items-start gap-3 ${
-                    confirmed
-                      ? 'bg-emerald-50/50 border-emerald-300'
-                      : 'bg-zinc-50 border-zinc-200'
-                  }`}
+                  style={{
+                    paddingVertical: 4,
+                    paddingHorizontal: 2,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    width: '100%',
+                  }}
                 >
                   <View
-                    className={`w-5 h-5 rounded-md border items-center justify-center mt-0.5 ${
-                      confirmed
-                        ? 'bg-emerald-600 border-emerald-600'
-                        : 'bg-white border-zinc-300'
-                    }`}
+                    style={{
+                      flexShrink: 0,
+                      width: 20,
+                      height: 20,
+                      borderRadius: 6,
+                      borderWidth: 1.5,
+                      borderColor: confirmed ? '#059669' : '#CBD5E1',
+                      backgroundColor: confirmed ? '#059669' : '#FFFFFF',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
                   >
-                    {confirmed && <Feather name="check" size={13} color="white" />}
+                    {confirmed && <Feather name="check" size={13} color="#FFFFFF" />}
                   </View>
-                  <Text className="text-zinc-800 text-xs font-bold flex-1 leading-relaxed">
-                    I have recorded the client&apos;s reported health concerns accurately and highlighted any relevant physical limitations for the next trainer.
+                  <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 12.5, lineHeight: 18, color: '#334155', flex: 1, flexShrink: 1 }}>
+                    I confirm these health notes are accurate for the next trainer.
                   </Text>
                 </Pressable>
 
@@ -483,14 +610,22 @@ export function PostSessionHealthReportModal({
                 <Pressable
                   disabled={isSubmitting}
                   onPress={handleSubmit}
-                  className="w-full bg-[#E11D48] py-4 rounded-2xl items-center justify-center shadow-md active:opacity-90"
+                  style={{
+                    width: '100%',
+                    backgroundColor: '#0F172A',
+                    paddingVertical: 16,
+                    borderRadius: 999,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: isSubmitting ? 0.7 : 1,
+                  }}
                 >
-                  <Text className="text-white text-sm font-black uppercase tracking-wider">
+                  <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 13.5, letterSpacing: 1, color: '#FFFFFF', textTransform: 'uppercase' }}>
                     {isSubmitting ? 'Saving Health Update...' : 'Submit Health Update'}
                   </Text>
                 </Pressable>
               </ScrollView>
-            </KeyboardAvoidingView>
+            </View>
     </NativeSheet>
   );
 }

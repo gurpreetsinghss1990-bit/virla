@@ -107,10 +107,17 @@ export default function CommunicationScreen() {
 
   const unifiedChatId = symmetricChatId;
   const isCompletedSession = booking?.status === 'completed' || booking?.timelineStatus === 'session_closed';
+  const isSessionStarted = [
+    'otp_verified',
+    'workout_started',
+    'workout_completed',
+    'trainer_report_submitted',
+    'customer_review_pending',
+  ].includes(booking?.timelineStatus || '');
   // Opened for a booking id we no longer hold (e.g. an old notification): never
   // let the user post into a thread that is not theirs to continue.
   const isStaleSession = !!bookingId && bookings.length > 0 && !bookings.some(b => b.id === bookingId);
-  const isChatLocked = isCompletedSession || isStaleSession;
+  const isChatLocked = isCompletedSession || isSessionStarted || isStaleSession;
 
   // Strictly scoped to THIS booking's unique session IDs only (never pulls messages from older sessions with the same trainer)
   const relatedChatIds = useMemo(() => {
@@ -198,6 +205,13 @@ export default function CommunicationScreen() {
     };
     fetchRemoteLatest();
 
+    // If session is locked (started / completed / stale), load history once and skip Realtime + polling
+    if (isChatLocked) {
+      return () => {
+        unsubscribeDb();
+      };
+    }
+
     // 4. Ultra-lightweight Realtime WebSocket channel for instant sub-50ms sync (WhatsApp style)
     const channelName = `realtime-chat-${unifiedChatId.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
     const channel = supabase
@@ -239,7 +253,7 @@ export default function CommunicationScreen() {
       clearInterval(pollTimer);
       supabase.removeChannel(channel);
     };
-  }, [booking, relatedChatIds, bookingId, unifiedChatId, markAsRead]);
+  }, [booking, relatedChatIds, bookingId, unifiedChatId, markAsRead, isChatLocked]);
 
   useEffect(() => {
     // Immediate mark as read on entering the screen
@@ -427,76 +441,111 @@ export default function CommunicationScreen() {
 
   return (
     <KeyboardAvoidingView 
-      style={{ flex: 1, backgroundColor: '#FAF9F5', paddingBottom: Platform.OS === 'android' ? keyboardHeight + (keyboardHeight > 0 ? 8 : 0) : 0 }}
+      style={{ flex: 1, backgroundColor: '#FAFAFC', paddingBottom: Platform.OS === 'android' ? keyboardHeight + (keyboardHeight > 0 ? 8 : 0) : 0 }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={0}
     >
-      {/* Claude-style Minimalist Header */}
+      {/* Stitch TopHeader */}
       <View 
-        style={{ paddingTop: Math.max(insets.top, 12) }} 
-        className="bg-[#FAF9F5] border-b border-[#ECE7DE] px-4 pb-3"
+        style={{
+          paddingTop: Math.max(insets.top, 12),
+          backgroundColor: '#FFFFFF',
+          borderBottomWidth: 1,
+          borderBottomColor: '#E2E8F0',
+          paddingHorizontal: 16,
+          paddingBottom: 12,
+        }}
       >
         <View className="flex-row items-center justify-between">
           <View className="flex-row items-center gap-3 flex-1">
             <Pressable 
               onPress={() => router.back()} 
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              className="w-9 h-9 items-center justify-center"
+              style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Feather name="arrow-left" size={18} color="#1F1E1D" />
+              <Feather name="arrow-left" size={19} color="#0F172A" />
             </Pressable>
 
-            {/* Avatar & Title (no presence dot — Live is text-gated, not faked) */}
-            <View className="flex-row items-center gap-2.5 flex-1">
+            {/* Avatar & Identity */}
+            <View className="flex-row items-center gap-3 flex-1">
               <AvatarImage
                 uri={coachAvatar}
-                style={{ width: 38, height: 38, borderRadius: 19 }}
-                className="bg-[#EFECE6]"
+                style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: '#E2E8F0' }}
+                className="bg-slate-100"
               />
 
               <View className="flex-1">
-                <Text numberOfLines={1} className="text-[#1F1E1D] text-base font-bold tracking-tight">
+                <Text numberOfLines={1} style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 15, color: '#0F172A', letterSpacing: -0.2 }}>
                   {coachDisplayName}
                 </Text>
-                <Text numberOfLines={1} className="text-[#716F6A] text-[11px] font-medium mt-0.5">
-                  {coachSubtitle}
-                </Text>
+                <View className="flex-row items-center gap-1.5 mt-0.5">
+                  <Text numberOfLines={1} style={{ fontFamily: 'Outfit_500Medium', fontSize: 12, color: '#64748B' }}>
+                    {booking.sessionType === 'COUPLE' ? 'Couple Session' : 'Solo Session'}
+                  </Text>
+                  <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 12, color: '#64748B' }}>•</Text>
+                  <View className="flex-row items-center gap-1">
+                    <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#E11D48' }} />
+                    <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 12, color: '#0F172A' }}>
+                      {isLive ? 'Live' : (coachSubtitle.includes('•') ? coachSubtitle.split('•').pop()?.trim() : 'Active')}
+                    </Text>
+                  </View>
+                </View>
               </View>
             </View>
           </View>
 
-          {/* Header overflow menu (SOS removed — Call / Share / Cancel live here) */}
-          <Pressable
-            onPress={() => setIsMenuVisible(true)}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            className="w-9 h-9 rounded-full bg-[#F2EFE8] items-center justify-center active:bg-[#E8E4DC]"
-          >
-            <Feather name="more-vertical" size={17} color="#1F1E1D" />
-          </Pressable>
+          {/* Right spacer to keep header balanced */}
+          <View style={{ width: 36 }} />
         </View>
       </View>
 
-      {/* Claude Artifact-Style Session Context Card (display only — actions live in the header ⋮ menu) */}
-      <View className="px-4 pt-2.5 pb-1">
-        <View className="bg-white rounded-2xl p-3 shadow-xs">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-2 flex-1 pr-2">
-              <View className="w-7 h-7 rounded-lg bg-[#FAF5EE] items-center justify-center">
-                <Feather name="activity" size={13} color="#CC785C" />
+      {/* Stitch SessionContextCard */}
+      <View className="px-4 pt-3.5 pb-1">
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: '#E2E8F0',
+            padding: 14,
+          }}
+        >
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="flex-row items-center gap-3 flex-1">
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  backgroundColor: 'rgba(225, 29, 72, 0.1)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Feather name="activity" size={18} color="#E11D48" />
               </View>
               <View className="flex-1">
-                <Text numberOfLines={1} className="text-[#1F1E1D] text-xs font-bold">
+                <Text numberOfLines={1} style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 14, color: '#0F172A' }}>
                   {getDisplayWorkoutTitle(booking.workoutTitle) || 'Personal Training Session'}
                 </Text>
-                <Text numberOfLines={1} className="text-[#716F6A] text-[10.5px]">
+                <Text numberOfLines={1} style={{ fontFamily: 'Outfit_400Regular', fontSize: 12, color: '#64748B', marginTop: 1 }}>
                   {booking.date ? `${booking.date} • ${booking.time || 'Upcoming'}` : (booking.time || 'Upcoming Session')}
                 </Text>
               </View>
             </View>
 
-            <View className="px-2 py-0.5 rounded-md bg-[#F4F1EA]">
-              <Text className="text-[#5C5954] text-xs font-bold uppercase tracking-wider">
-                {booking.sessionType === 'COUPLE' ? 'Couple' : 'Solo'}
+            <View
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 999,
+                backgroundColor: '#FAFAFC',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+              }}
+            >
+              <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 11, letterSpacing: 0.6, color: '#0F172A', textTransform: 'uppercase' }}>
+                {booking.sessionType === 'COUPLE' ? 'COUPLE' : 'SOLO'}
               </Text>
             </View>
           </View>
@@ -512,10 +561,27 @@ export default function CommunicationScreen() {
         className="flex-1 px-4 pt-1"
         contentContainerStyle={{ paddingBottom: 16 }}
       >
-        {/* Claude Security Pill */}
-        <View className="self-center flex-row items-center gap-1.5 bg-[#F0ECE1] px-3 py-1 rounded-full my-2">
-          <Feather name="lock" size={10} color="#716F6A" />
-          <Text className="text-[#5C5954] text-xs font-medium">Private Line • Monitored for safety</Text>
+        {/* Stitch Security Pill */}
+        <View
+          style={{
+            alignSelf: 'center',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            backgroundColor: '#FFFFFF',
+            borderWidth: 1,
+            borderColor: '#E2E8F0',
+            paddingHorizontal: 12,
+            paddingVertical: 5,
+            borderRadius: 999,
+            marginBottom: 16,
+            marginTop: 6,
+          }}
+        >
+          <Feather name="lock" size={11} color="#94A3B8" />
+          <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 11, color: '#64748B' }}>
+            Private Line • Monitored for safety
+          </Text>
         </View>
 
         {/* Conversation Stream */}
@@ -546,24 +612,21 @@ export default function CommunicationScreen() {
                   style={{
                     paddingHorizontal: 16,
                     paddingVertical: 10,
-                    borderRadius: 22,
-                    ...(isMe ? { borderBottomRightRadius: 6 } : { borderBottomLeftRadius: 6 }),
+                    borderRadius: 16,
+                    ...(isMe
+                      ? { backgroundColor: '#0F172A', borderTopRightRadius: 4 }
+                      : { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', borderTopLeftRadius: 4 }),
                   }}
-                  className={`${
-                    isMe 
-                      ? 'bg-[#232220] shadow-xs' 
-                      : 'bg-white border border-[#E5E0D5] shadow-xs'
-                  }`}
                 >
                   {msg.text.includes('📍') ? (
                     <View className="gap-2">
-                      <View className="flex-row items-center gap-1.5 pb-1 border-b border-[#E5E0D5]/40">
-                        <Feather name="navigation" size={13} color={isMe ? '#FAF9F5' : '#CC785C'} />
-                        <Text className={`text-xs font-bold tracking-tight ${isMe ? 'text-[#FAF9F5]' : 'text-[#1F1E1D]'}`}>
+                      <View className="flex-row items-center gap-1.5 pb-1" style={{ borderBottomWidth: 1, borderBottomColor: isMe ? 'rgba(255,255,255,0.12)' : '#E2E8F0' }}>
+                        <Feather name="navigation" size={13} color={isMe ? '#FFFFFF' : '#E11D48'} />
+                        <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 12, color: isMe ? '#FFFFFF' : '#0F172A' }}>
                           Live Location
                         </Text>
                       </View>
-                      <Text className={`text-[13.5px] leading-relaxed ${isMe ? 'text-[#FAF9F5]/90' : 'text-[#3D3A35]'}`}>
+                      <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 13.5, lineHeight: 20, color: isMe ? '#F1F5F9' : '#334155' }}>
                         {msg.text
                           .replace(/^📍\s*(Shared Route & Location Coordinates|Live Location|Location Details):\n?/, '')
                           .replace(/https?:\/\/maps\.google\.com\S+/, '')
@@ -577,29 +640,39 @@ export default function CommunicationScreen() {
                               Linking.openURL(match[0]);
                             }
                           }}
-                          className={`mt-1 flex-row items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl ${
-                            isMe ? 'bg-[#3A3834]' : 'bg-[#F3EFE7] border border-[#E5E0D5]'
-                          }`}
+                          style={{
+                            marginTop: 4,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            paddingVertical: 6,
+                            paddingHorizontal: 12,
+                            borderRadius: 10,
+                            backgroundColor: isMe ? 'rgba(255,255,255,0.12)' : '#FAFAFC',
+                            borderWidth: isMe ? 0 : 1,
+                            borderColor: '#E2E8F0',
+                          }}
                         >
-                          <Feather name="map-pin" size={12} color={isMe ? '#FAF9F5' : '#CC785C'} />
-                          <Text className={`text-xs font-semibold ${isMe ? 'text-[#FAF9F5]' : 'text-[#CC785C]'}`}>
+                          <Feather name="map-pin" size={12} color={isMe ? '#FFFFFF' : '#E11D48'} />
+                          <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 12, color: isMe ? '#FFFFFF' : '#E11D48' }}>
                             Open in Google Maps
                           </Text>
                         </Pressable>
                       )}
                     </View>
                   ) : (
-                    <Text className={`text-[14.5px] leading-relaxed ${isMe ? 'text-[#FAF9F5] font-normal' : 'text-[#1F1E1D] font-normal'}`}>
+                    <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 14, lineHeight: 21, color: isMe ? '#FFFFFF' : '#0F172A' }}>
                       {msg.text}
                     </Text>
                   )}
 
                   <View className="flex-row items-center gap-1 mt-1 justify-end self-end">
-                    <Text className={`text-[10px] ${isMe ? 'text-[#A6A29A]' : 'text-[#8C8983]'}`}>
+                    <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 11, color: isMe ? '#CBD5E1' : '#94A3B8' }}>
                       {timeDisplay}
                     </Text>
                     {isMe && (
-                      <Feather name="check" size={11} color="#A6A29A" />
+                      <Feather name="check" size={12} color="#CBD5E1" />
                     )}
                   </View>
                 </View>
@@ -642,13 +715,17 @@ export default function CommunicationScreen() {
                 const sentMsg = Database.sendChatMessage(unifiedChatId, msgText, sender);
                 setMessages((prev) => [...prev, mapDbMessage(sentMsg)]);
               }}
-              className={`border px-3.5 py-1.5 rounded-full ${
-                isChatLocked
-                  ? 'bg-[#F7F5F1] border-[#EDE9E1] opacity-50'
-                  : 'bg-[#F3EFE7] border-[#E5E0D5] active:bg-[#EAE4D7]'
-              }`}
+              style={{
+                backgroundColor: isChatLocked ? '#F8FAFC' : '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                paddingHorizontal: 14,
+                paddingVertical: 6,
+                borderRadius: 999,
+                opacity: isChatLocked ? 0.5 : 1,
+              }}
             >
-              <Text className={`text-xs font-semibold ${isChatLocked ? 'text-[#A8A29E]' : 'text-[#3D3A35]'}`}>
+              <Text style={{ fontFamily: 'Outfit_500Medium', fontSize: 12, color: isChatLocked ? '#94A3B8' : '#0F172A' }}>
                 {msgText}
               </Text>
             </Pressable>
@@ -665,14 +742,32 @@ export default function CommunicationScreen() {
           style={{ 
             paddingBottom: Math.max(insets.bottom, 16),
             paddingTop: 12,
-            backgroundColor: '#FAF9F5',
+            backgroundColor: '#FAFAFC',
+            borderTopWidth: 1,
+            borderTopColor: '#E2E8F0',
           }}
-          className="px-4 border-t border-[#ECE7DE]/80 items-center justify-center"
+          className="px-4 items-center justify-center"
         >
-          <View className="w-full bg-[#F4EFEA] rounded-2xl py-3.5 px-4 flex-row items-center justify-center gap-2 shadow-xs">
-            <Feather name="check-circle" size={16} color="#78716C" />
-            <Text className="text-[#57534E] text-xs font-bold tracking-wide">
-              The session is already completed.
+          <View
+            style={{
+              width: '100%',
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+              borderRadius: 999,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+            }}
+          >
+            <Feather name="lock" size={14} color="#64748B" />
+            <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 12.5, color: '#0F172A' }}>
+              {isSessionStarted && !isCompletedSession
+                ? 'This session is started.'
+                : 'The session is already completed.'}
             </Text>
           </View>
         </View>
@@ -681,128 +776,69 @@ export default function CommunicationScreen() {
           style={{ 
             paddingBottom: Platform.OS === 'android'
               ? Math.max(insets.bottom, 12)
-              : (isKeyboardVisible ? 8 : Math.max(insets.bottom, 12)),
-            paddingTop: 6,
-            backgroundColor: '#FAF9F5',
+              : (isKeyboardVisible ? 8 : Math.max(insets.bottom, 16)),
+            paddingTop: 10,
+            backgroundColor: '#FAFAFC',
+            borderTopWidth: 1,
+            borderTopColor: '#E2E8F0',
           }}
-          className="px-4 border-t border-[#ECE7DE]/80"
+          className="px-4"
         >
-          <View className="bg-white rounded-[24px] pl-4 pr-1.5 py-1.5 flex-row items-end gap-2 shadow-xs">
+          <View
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+              borderRadius: 999,
+              paddingLeft: 16,
+              paddingRight: 6,
+              paddingVertical: 6,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
             {/* Text Input */}
             <TextInput
               maxLength={1200}
               value={messageText}
               onChangeText={setMessageText}
-              placeholder={role === 'trainer' ? "Message client securely..." : `Message ${coachDisplayName}...`}
-              placeholderTextColor="#9E9B93"
+              placeholder={role === 'trainer' ? 'Message client securely...' : `Message ${coachDisplayName}...`}
+              placeholderTextColor="#94A3B8"
               multiline
-              className="flex-1 text-[#1F1E1D] text-[15px] leading-relaxed max-h-28 py-1.5"
-              style={{ minHeight: 36, textAlignVertical: 'center' }}
+              className="flex-1 max-h-28"
+              style={{
+                minHeight: 36,
+                textAlignVertical: 'center',
+                fontFamily: 'Outfit_400Regular',
+                fontSize: 14,
+                color: '#0F172A',
+                paddingVertical: 4,
+              }}
             />
 
-            {/* Claude-style Terracotta Circular Send Button */}
+            {/* Stitch Obsidian Circular Send Button */}
             <Pressable
               onPress={handleSendMessage}
               disabled={!messageText.trim()}
-              className={`w-9 h-9 rounded-full items-center justify-center mb-0.5 transition-all ${
-                messageText.trim() 
-                  ? 'bg-[#CC785C] active:bg-[#B6664C] shadow-xs' 
-                  : 'bg-[#EDE9E1]'
-              }`}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                backgroundColor: messageText.trim() ? '#0F172A' : '#E2E8F0',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
               <Feather 
                 name="arrow-up" 
-                size={18} 
-                color={messageText.trim() ? '#FFFFFF' : '#9E9B93'} 
+                size={16} 
+                color={messageText.trim() ? '#FFFFFF' : '#94A3B8'} 
               />
             </Pressable>
           </View>
         </View>
       )}
-
-      {/* Overflow menu — Centered on Screen */}
-      <NativeSheet visible={isMenuVisible} onClose={() => setIsMenuVisible(false)}>
-        <View className="w-full p-3">
-            {/* Header / Title */}
-            <View className="px-3 pt-2 pb-2.5 flex-row items-center justify-between border-b border-[#F0ECE1]">
-              <Text className="text-[#1F1E1D] text-sm font-bold tracking-tight">Session Actions</Text>
-              <Pressable 
-                onPress={() => setIsMenuVisible(false)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                className="w-6 h-6 rounded-full bg-[#F5F2EC] items-center justify-center"
-              >
-                <Feather name="x" size={13} color="#716F6A" />
-              </Pressable>
-            </View>
-
-            <View className="py-1">
-              {!isCompletedSession && (
-                <>
-                  <Pressable 
-                    onPress={handleCall} 
-                    className="flex-row items-center gap-3 px-3 py-3.5 rounded-2xl active:bg-[#F5F2EC]"
-                  >
-                    <View className="w-8 h-8 rounded-xl bg-[#FAF9F5] items-center justify-center">
-                      <Feather name="phone" size={15} color={isCallLocked ? '#9E9B93' : '#1F1E1D'} />
-                    </View>
-                    <View className="flex-1">
-                      <Text className="text-[#1F1E1D] text-sm font-semibold">
-                        Voice Call{isCallLocked ? ' (locked)' : ''}
-                      </Text>
-                      <Text className="text-[#716F6A] text-[11px]">
-                        {isCallLocked ? 'Unlocks 60m before session' : 'Encrypted line with coach'}
-                      </Text>
-                    </View>
-                  </Pressable>
-
-                  <Pressable 
-                    onPress={handleShareRoute} 
-                    className="flex-row items-center gap-3 px-3 py-3.5 rounded-2xl active:bg-[#F5F2EC]"
-                  >
-                    <View className="w-8 h-8 rounded-xl bg-[#FAF9F5] items-center justify-center">
-                      <Feather name="navigation" size={15} color="#1F1E1D" />
-                    </View>
-                    <View className="flex-1">
-                      <Text className="text-[#1F1E1D] text-sm font-semibold">Share Live Location</Text>
-                      <Text className="text-[#716F6A] text-[11px]">Send real-time GPS location in this chat</Text>
-                    </View>
-                  </Pressable>
-                </>
-              )}
-
-              {isCompletedSession && (
-                <View className="py-4 items-center justify-center px-3">
-                  <Text className="text-[#716F6A] text-xs font-semibold text-center leading-relaxed">
-                    This session is completed. Voice call and live tracking are archived.
-                  </Text>
-                </View>
-              )}
-
-              {canCancelBooking && (
-                <>
-                  <View className="h-px bg-[#F0ECE1] mx-2 my-1" />
-
-                  <Pressable 
-                    onPress={() => { setIsMenuVisible(false); handleCancelBooking(); }} 
-                    className="flex-row items-center gap-3 px-3 py-3.5 rounded-2xl active:bg-rose-50"
-                  >
-                    <View className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200/80 items-center justify-center">
-                      <Feather name="x-circle" size={15} color="#E11D48" />
-                    </View>
-                    <View className="flex-1">
-                      <Text className="text-sm font-semibold text-rose-700">
-                        Cancel Booking
-                      </Text>
-                      <Text className="text-[#716F6A] text-[11px]">
-                        Refund or forfeit policy apply
-                      </Text>
-                    </View>
-                  </Pressable>
-                </>
-              )}
-            </View>
-        </View>
-      </NativeSheet>
 
       {/* Lean v1 Confirmation Dialog: Live Location */}
       <ConfirmationDialog

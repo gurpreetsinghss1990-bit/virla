@@ -78,7 +78,7 @@ export default function PayoutSetupScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FCF5F5', paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: '#FAFAFC', paddingTop: insets.top }}>
       <View className="h-16 flex-row items-center px-6 justify-between bg-white border-b border-zinc-150">
         <Pressable
           onPress={() => router.replace('/(tabs)/profile' as any)}
@@ -98,7 +98,7 @@ export default function PayoutSetupScreen() {
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 24, paddingBottom: 100 }}
-          className="flex-1 bg-[#FCF5F5]"
+          className="flex-1 bg-[#FAFAFC]"
         >
           <View className="mb-6">
             <Text className="text-zinc-400 text-xs font-extrabold uppercase tracking-widest">Approved Partner</Text>

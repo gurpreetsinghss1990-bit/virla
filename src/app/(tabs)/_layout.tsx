@@ -74,7 +74,7 @@ export default function TabsLayout() {
             },
           };
         },
-        sceneStyle: { backgroundColor: '#FCF5F5' },
+        sceneStyle: { backgroundColor: '#FAFAFC' },
         tabBarStyle: {
           borderTopWidth: 0,
           elevation: 0,

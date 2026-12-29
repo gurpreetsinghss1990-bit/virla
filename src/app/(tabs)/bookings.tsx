@@ -694,6 +694,9 @@ export default function BookingsScreen() {
         upcomingByDate.set(item.dateStr, (upcomingByDate.get(item.dateStr) || 0) + 1);
         if (item.dateStr === todayStr) todayItems.push(item);
         else if (item.dateStr === tomorrowStr) tomorrowItems.push(item);
+      } else if (item.dateStr === todayStr && item.booking.status === 'completed') {
+        // Keep today's completed sessions in Today's list instead of moving them to History immediately
+        todayItems.push(item);
       } else if (historyStatuses.has(item.booking.status)) {
         historyItems.push(item);
       }
@@ -945,8 +948,8 @@ export default function BookingsScreen() {
 
   if (role === 'trainer') {
     return (
-      <View style={{ flex: 1, backgroundColor: '#FCF5F5' }}>
-        <View style={{ flex: 1, backgroundColor: '#FCF5F5' }}>
+      <View style={{ flex: 1, backgroundColor: '#FAFAFC' }}>
+        <View style={{ flex: 1, backgroundColor: '#FAFAFC' }}>
             {/* Scrollable Content flowing underneath floating compact header */}
             <AnimatedReanimated.ScrollView 
               showsVerticalScrollIndicator={false}
@@ -957,7 +960,7 @@ export default function BookingsScreen() {
               nestedScrollEnabled={true}
               onScroll={trainerScrollHandler}
               scrollEventThrottle={16}
-              className="flex-1 bg-[#FCF5F5]"
+              className="flex-1 bg-[#FAFAFC]"
               contentContainerStyle={{
                 paddingHorizontal: 24,
                 paddingTop: insets.top + 70,
@@ -1854,7 +1857,7 @@ Disabling availability will only affect future/unbooked slots. Your confirmed se
 function SafeAreaViewWrapper({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ flex: 1, backgroundColor: '#FCF5F5', paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: '#FAFAFC', paddingTop: insets.top }}>
       {children}
     </View>
   );

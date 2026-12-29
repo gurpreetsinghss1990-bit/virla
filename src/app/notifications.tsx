@@ -273,7 +273,7 @@ export default function NotificationsScreen() {
     }
   };
 
-  const backgroundColor = '#FAF1F1';
+  const backgroundColor = '#FAFAFC';
 
   return (
     <View style={{ flex: 1, backgroundColor, position: 'relative' }}>
@@ -476,7 +476,32 @@ export default function NotificationsScreen() {
                                     <Text className="text-[#E11D48] text-[9.5px] font-black uppercase tracking-wide">New</Text>
                                   </View>
                                 )}
-                                <Text className="text-zinc-500 text-xs font-semibold">{item.timestamp}</Text>
+                                <Text className="text-zinc-500 text-xs font-semibold">
+                                  {(() => {
+                                    const raw = (item.timestamp || '').trim();
+                                    const directDate = raw && raw.toLowerCase() !== 'just now' ? new Date(raw) : null;
+                                    const idMatch = (item.id || '').match(/^notify-(\d{13})-/);
+                                    const parsed =
+                                      directDate && !Number.isNaN(directDate.getTime())
+                                        ? directDate
+                                        : idMatch
+                                          ? new Date(Number(idMatch[1]))
+                                          : null;
+                                    if (!parsed || Number.isNaN(parsed.getTime())) {
+                                      return raw.toLowerCase() === 'just now' ? 'Earlier' : raw;
+                                    }
+                                    const diffMs = Date.now() - parsed.getTime();
+                                    const diffMins = Math.floor(diffMs / 60000);
+                                    if (diffMins < 1) return 'Just now';
+                                    if (diffMins < 60) return `${diffMins}m ago`;
+                                    const diffHrs = Math.floor(diffMins / 60);
+                                    if (diffHrs < 24) return `${diffHrs}h ago`;
+                                    const diffDays = Math.floor(diffHrs / 24);
+                                    if (diffDays === 1) return 'Yesterday';
+                                    if (diffDays < 7) return `${diffDays}d ago`;
+                                    return parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+                                  })()}
+                                </Text>
                               </View>
                             </View>
                             

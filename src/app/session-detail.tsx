@@ -5,11 +5,12 @@ import { requestForegroundLocationWithDisclosure } from '../utils/locationDisclo
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, TextInput, Pressable, View } from 'react-native';
+import { Alert, Dimensions, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, TextInput, Pressable, View } from 'react-native';
 import { Text } from '../components/TrainerText';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddPartnerModal } from '../components/AddPartnerModal';
+import { NativeSheet } from '../components/NativeSheet';
 import { PostSessionHealthReportModal } from '../components/PostSessionHealthReportModal';
 import { RaiseSupportTicketModal } from '../components/RaiseSupportTicketModal';
 import { SkeletonLoader } from '../components/SkeletonLoader';
@@ -131,6 +132,8 @@ export default function SessionDetailScreen() {
   const { syncFromDB: syncProfile } = useUserProfileStore();
   const [showPartnerModal, setShowPartnerModal] = useState(false);
   const [isNavigationMapVisible, setIsNavigationMapVisible] = useState(false);
+  const [showTrainerInfoModal, setShowTrainerInfoModal] = useState(false);
+  const [showTimelineModal, setShowTimelineModal] = useState(false);
 
   // Concierge Support State
   const [showRaiseTicketModal, setShowRaiseTicketModal] = useState(false);
@@ -610,7 +613,7 @@ export default function SessionDetailScreen() {
 
   const [otpInput, setOtpInput] = useState('');
 
-  const backgroundColor = '#FCF5F5';
+  const backgroundColor = '#FAFAFC';
 
   // Rating review feedback states
   const [overallRating, setOverallRating] = useState(5);
@@ -911,14 +914,6 @@ export default function SessionDetailScreen() {
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Could not close session.');
     }
-  };
-
-  // Call mock simulator
-  const handleCall = () => {
-    Alert.alert(
-      'Simulating Secure Call',
-      `Connecting encrypted line to ${role === 'trainer' ? 'Client' : `Coach ${booking.trainerName}`} (+91 99999 88888)...`
-    );
   };
 
   const handleMessage = () => {
@@ -1386,10 +1381,9 @@ export default function SessionDetailScreen() {
           right: 0,
           zIndex: 40,
           paddingTop: insets.top,
-          backgroundColor: 'rgba(255, 255, 255, 0.92)',
-          borderBottomWidth: 0.5,
-          borderBottomColor: 'rgba(0, 0, 0, 0.08)',
-          ...softShadow({ color: '#101828', opacity: 0.03, radius: 6, offsetY: 2 }),
+          backgroundColor: '#FFFFFF',
+          borderBottomWidth: 1,
+          borderBottomColor: '#E2E8F0',
         }}
       >
         <View className="h-14 flex-row items-center px-5 justify-between">
@@ -1397,20 +1391,54 @@ export default function SessionDetailScreen() {
             onPress={handleSafeBack}
             className="w-9 h-9 items-center justify-center active:opacity-60"
           >
-            <Ionicons name="arrow-back" size={18} color="#09090B" />
+            <Ionicons name="arrow-back" size={19} color="#0F172A" />
           </Pressable>
 
           {/* Header Title */}
           <View className="items-center flex-1 mx-2">
             <Text
               numberOfLines={1}
-              className="text-zinc-950 text-base font-extrabold tracking-tight"
+              style={{ fontFamily: 'Outfit_700Bold', fontSize: 16, color: '#0F172A', letterSpacing: -0.2 }}
             >
               {role === 'trainer' ? 'Coach Console' : 'Session Details'}
             </Text>
           </View>
 
           <View className="flex-row items-center gap-2">
+            {/* Chat Button in Header */}
+            <Pressable
+              onPress={() => {
+                if (role === 'trainer') {
+                  if (isPendingDetails) {
+                    Alert.alert('Security Lock', 'Communication channel opens 5 hours prior to session.');
+                  } else {
+                    handleMessage();
+                  }
+                } else {
+                  if (isMissed) {
+                    Alert.alert('Session Missed', 'This session has been marked as missed and communications are closed.');
+                  } else if (isCancelled) {
+                    Alert.alert('Session Cancelled', 'This session has been cancelled and communications are closed.');
+                  } else if (!isAccepted) {
+                    Alert.alert('Waiting for Coach', 'You can chat once the trainer has accepted your booking.');
+                  } else {
+                    handleMessage();
+                  }
+                }
+              }}
+              className={`px-3 py-1.5 rounded-full border flex-row items-center gap-1.5 ${
+                isMissed || isCancelled
+                  ? 'bg-zinc-100 border-zinc-200 opacity-60'
+                  : 'bg-zinc-950 border-zinc-900 active:opacity-80'
+              }`}
+              accessibilityLabel="Chat"
+            >
+              <Feather name="message-square" size={12} color={isMissed || isCancelled ? '#6B7280' : '#FFFFFF'} />
+              <Text className={`text-[11px] font-black uppercase tracking-wider ${isMissed || isCancelled ? 'text-zinc-500' : 'text-white'}`}>
+                Chat
+              </Text>
+            </Pressable>
+
             {role === 'customer' && (
               <Pressable
                 onPress={handleOpenSupport}
@@ -1518,6 +1546,67 @@ export default function SessionDetailScreen() {
             </View>
           )}
           <View className="gap-5">
+            {/* Top Action Pills: About Trainer & Session Timeline */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              {!isPendingDetails && (
+                <Pressable
+                  onPress={() => setShowTrainerInfoModal(true)}
+                  style={{
+                    flex: 1,
+                    height: 46,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: '#E2E8F0',
+                    borderRadius: 999,
+                    paddingHorizontal: 14,
+                    ...softShadow({ color: '#0F172A', opacity: 0.04, radius: 6, offsetY: 2 }),
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                    <AvatarImage uri={booking.trainerPhoto} style={{ width: 24, height: 24, borderRadius: 12 }} />
+                    <Text numberOfLines={1} style={{ fontFamily: 'Outfit_700Bold', fontSize: 12.5, color: '#0F172A', flexShrink: 1 }}>
+                      About Trainer
+                    </Text>
+                  </View>
+                  <Feather name="chevron-right" size={14} color="#64748B" />
+                </Pressable>
+              )}
+
+              <Pressable
+                onPress={() => setShowTimelineModal(true)}
+                style={{
+                  flex: 1,
+                  height: 46,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                  borderRadius: 999,
+                  paddingHorizontal: 14,
+                  ...softShadow({ color: '#0F172A', opacity: 0.04, radius: 6, offsetY: 2 }),
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                  <View
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: isMissed ? '#F59E0B' : isCancelled ? '#E11D48' : '#10B981',
+                    }}
+                  />
+                  <Text numberOfLines={1} style={{ fontFamily: 'Outfit_700Bold', fontSize: 12.5, color: '#0F172A', flexShrink: 1 }}>
+                    Session Timeline
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={14} color="#64748B" />
+              </Pressable>
+            </View>
 
             {/* Status Content (Clean, lightweight presentation without heavy dark background box) */}
             <View className="py-2 gap-2">
@@ -1562,85 +1651,480 @@ export default function SessionDetailScreen() {
               ) : null}
             </View>
 
-            {/* Section 2: Booking Summary (without white card container) */}
+            {/* Live Action Cards (OTP, Check-in Verified, Workout Timer, Health Update, Review) — shown ABOVE About Trainer & Session Timeline */}
+            {/* OTP Display and Trainer Entry Verification */}
+            {currentStatus === 'trainer_arrived' && !isMissed && !isCancelled && (role === 'customer' || role === 'admin') && (
+              <View className="bg-zinc-950 p-6 rounded-[28px] border border-zinc-800 shadow-xl gap-4">
+                <View className="flex-row items-center gap-2">
+                  <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <Text className="text-emerald-400 text-[10px] font-black uppercase tracking-wider">Trainer Checked In</Text>
+                </View>
+                <Text className="text-white text-base font-bold">Your trainer has arrived. Please begin your session.</Text>
+
+                {!showCustomerOtpInput ? (
+                  <Pressable
+                    onPress={() => setShowCustomerOtpInput(true)}
+                    className="w-full bg-[#E11D48] py-4 rounded-[20px] items-center justify-center shadow-sm"
+                  >
+                    <Text className="text-white text-sm font-black uppercase">Start Session</Text>
+                  </Pressable>
+                ) : (
+                  <View className="gap-4 border-t border-zinc-900 pt-4">
+                    <View className="items-center justify-center bg-zinc-900/40 p-4 rounded-2xl gap-1">
+                      <Text className="text-zinc-500 text-[8px] font-black uppercase tracking-widest">Share OTP with Coach</Text>
+                      <Text className="text-white text-4xl font-black tracking-widest mt-1">{booking.otp || '------'}</Text>
+                      <Text className="text-zinc-500 text-[8px] font-bold text-center leading-relaxed mt-1">
+                        Give this 6-digit code to your coach, or verify directly below.
+                      </Text>
+                    </View>
+
+                    <View className="gap-2">
+                      <Text className="text-zinc-400 text-[9px] font-bold uppercase pl-0.5">Or enter OTP on your phone</Text>
+                      <TextInput
+                        value={customerOtpInput}
+                        onChangeText={(v) => setCustomerOtpInput(cleanOtp(v))}
+                        placeholder="0 0 0 0 0 0"
+                        placeholderTextColor="#4B5563"
+                        keyboardType="numeric"
+                        maxLength={6}
+                        className="bg-zinc-900 border border-zinc-800 p-4 rounded-xl text-center text-white text-2xl font-black tracking-widest"
+                      />
+                      <View className="flex-row gap-2 mt-1">
+                        <Pressable
+                          onPress={() => setShowCustomerOtpInput(false)}
+                          className="flex-1 bg-zinc-800 py-3.5 rounded-xl items-center justify-center"
+                        >
+                          <Text className="text-zinc-400 text-xs font-black uppercase">Back</Text>
+                        </Pressable>
+
+                        <Pressable
+                          onPress={handleVerifyCustomerOtp}
+                          className="flex-[1.5] bg-[#E11D48] py-3.5 rounded-xl items-center justify-center"
+                        >
+                          <Text className="text-white text-xs font-black uppercase">Verify & Start</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {currentStatus === 'trainer_arrived' && !isMissed && !isCancelled && role === 'trainer' && (
+              <View className="bg-zinc-950 p-5 rounded-[28px] border border-zinc-800 gap-4 shadow-xl">
+                <View className="flex-row justify-between items-center border-b border-zinc-900 pb-3">
+                  <View className="flex-1">
+                    <Text className="text-white text-xs font-black uppercase tracking-wider">Client check-in security OTP</Text>
+                    <Text className="text-zinc-500 text-[8px] font-bold mt-0.5">Enter the 6-digit code provided by the client.</Text>
+                  </View>
+                </View>
+
+                {graceTimeLeft > 0 ? (
+                  <View className="gap-3">
+                    <TextInput
+                      value={otpInput}
+                      onChangeText={(v) => setOtpInput(cleanOtp(v))}
+                      placeholder="0 0 0 0 0 0"
+                      placeholderTextColor="#4B5563"
+                      keyboardType="numeric"
+                      maxLength={6}
+                      className="bg-zinc-900 border border-zinc-800 p-4 rounded-xl text-center text-white text-2xl font-black tracking-widest"
+                    />
+                    <Pressable
+                      onPress={handleVerifyOtp}
+                      className="w-full bg-[#E11D48] py-3.5 rounded-xl items-center justify-center"
+                    >
+                      <Text className="text-white text-xs font-black uppercase">Verify Check-In</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View className="gap-4">
+                    <View className="bg-red-950/20 border border-red-900/30 p-4.5 rounded-2xl items-center gap-2">
+                      <Feather name="alert-triangle" size={24} color="#EF4444" />
+                      <Text className="text-white text-xs font-bold text-center">Grace Period Expired</Text>
+                      <Text className="text-zinc-500 text-[8px] font-medium text-center leading-normal">
+                        Customer has not arrived or checked in within the 15-minute window.
+                      </Text>
+                    </View>
+                    <View className="flex-row gap-3">
+                      <Pressable
+                        onPress={() => {
+                          triggerClientNoShow(booking.id);
+                          Alert.alert('Customer No-Show', 'Report logged successfully.');
+                          handleSafeBack();
+                        }}
+                        className="flex-1 bg-rose-950 border border-rose-900 py-3.5 rounded-xl items-center justify-center"
+                      >
+                        <Text className="text-rose-400 text-xs font-black uppercase">Customer No Show</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => Alert.alert('Contact Support', 'Connecting to VIRLA partner coordinator...')}
+                        className="flex-1 bg-zinc-900 border border-zinc-800 py-3.5 rounded-xl items-center justify-center"
+                      >
+                        <Text className="text-white text-xs font-black uppercase">Contact Support</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {currentStatus === 'otp_verified' && !isMissed && !isCancelled && (role === 'customer' || role === 'admin') && (
+              <View className="bg-zinc-950 p-6 rounded-[28px] border border-zinc-800 shadow-xl gap-4">
+                <View className="flex-row items-center gap-2">
+                  <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <Text className="text-emerald-400 text-[10px] font-black uppercase tracking-wider">Check-in Verified</Text>
+                </View>
+                <Text className="text-white text-base font-bold">Check-in verified successfully.</Text>
+                <Text className="text-zinc-500 text-xs leading-relaxed">
+                  Waiting for Coach {booking.trainerName} to start the workout. Please prepare for your session.
+                </Text>
+              </View>
+            )}
+
+            {currentStatus === 'otp_verified' && !isMissed && !isCancelled && role === 'trainer' && (
+              <View className="bg-zinc-950 p-6 rounded-[28px] border border-zinc-800 shadow-xl gap-4">
+                <View className="flex-row items-center gap-2">
+                  <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <Text className="text-emerald-400 text-[10px] font-black uppercase tracking-wider">Check-in Verified</Text>
+                </View>
+                <Text className="text-white text-base font-bold">Client check-in verified successfully.</Text>
+                <Text className="text-zinc-500 text-xs leading-relaxed">
+                  The client has been checked in. You are now ready to begin the workout. Tap &quot;Start Workout&quot; below to start the timer.
+                </Text>
+              </View>
+            )}
+
+            {/* Active Workout timer dashboard console */}
+            {currentStatus === 'workout_started' && !isMissed && !isCancelled && (
+              <View className="bg-zinc-950 p-6 rounded-[28px] border border-zinc-800 items-center justify-center gap-3 shadow-xl">
+                <View className="bg-emerald-500/10 border border-emerald-500/25 px-3 py-1 rounded-full flex-row items-center gap-1.5">
+                  <View className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <Text className="text-emerald-400 text-[11px] font-semibold uppercase tracking-wider">Workout In Progress</Text>
+                </View>
+                <Text className="text-white text-5xl font-bold tracking-tight my-1">{formatTime(workoutTimeLeft)}</Text>
+                <Text className="text-zinc-400 text-xs font-normal text-center leading-relaxed max-w-[280px]">
+                  Activity tracker is active. Warm-up drills & conditioning underway.
+                </Text>
+                {role === 'trainer' && (
+                  <Pressable
+                    disabled={workoutTimeLeft > 0}
+                    onPress={async () => {
+                      try {
+                        markSelfUpdate();
+                        setCurrentStatus('workout_completed');
+                        await SessionEngine.completeSession(booking.id);
+                        syncFromDB();
+                        setShowHealthReportModal(true);
+                      } catch (err: any) {
+                        Alert.alert('Completion Error', err.message || 'Could not complete workout.');
+                      }
+                    }}
+                    className={`mt-2 px-8 py-3.5 rounded-2xl items-center justify-center ${workoutTimeLeft > 0 ? 'bg-zinc-800 opacity-50' : 'bg-emerald-600'
+                      }`}
+                  >
+                    <Text className="text-white text-xs font-bold uppercase tracking-wider">
+                      {workoutTimeLeft > 0 ? 'Workout in Progress' : 'Complete Session'}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
+            {/* Health Update Action (For Trainer right after completing workout) */}
+            {currentStatus === 'workout_completed' && role === 'trainer' && !isMissed && !isCancelled && (
+              <View
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                  borderRadius: 20,
+                  padding: 18,
+                  gap: 10,
+                }}
+              >
+                <View className="flex-row items-center justify-between gap-3">
+                  <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 16, color: '#0F172A', flex: 1 }}>
+                    Complete Client Health Update
+                  </Text>
+                  <Pressable
+                    onPress={() => setShowHealthReportModal(true)}
+                    style={{
+                      backgroundColor: '#E11D48',
+                      paddingHorizontal: 14,
+                      paddingVertical: 9,
+                      borderRadius: 999,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexDirection: 'row',
+                      gap: 6,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Feather name="clipboard" size={13} color="#FFFFFF" />
+                    <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 11.5, letterSpacing: 0.5, color: '#FFFFFF', textTransform: 'uppercase' }}>
+                      Health Form
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 12.5, lineHeight: 18, color: '#475569' }}>
+                  Record client health status, ongoing injuries, and notes for the next trainer before authorizing session closure.
+                </Text>
+              </View>
+            )}
+
+            {/* Trainer status banner after filing report */}
+            {(currentStatus === 'trainer_report_submitted' || currentStatus === 'customer_review_pending') && !isMissed && !isCancelled && role === 'trainer' && (
+              <View className="bg-white p-5 rounded-[28px] shadow-sm gap-3">
+                <View className="flex-row items-center gap-2">
+                  <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <Text className="text-emerald-600 text-[10px] font-black uppercase tracking-wider">Health Update Recorded</Text>
+                </View>
+                <Text className="text-zinc-950 text-base font-bold">Health Form Successfully Submitted ✅</Text>
+                <Text className="text-zinc-500 text-xs leading-relaxed">
+                  Client health record and alerts have been updated. Waiting for client to submit review and close the session.
+                </Text>
+              </View>
+            )}
+
+            {/* Trainer status banner when session closed */}
+            {currentStatus === 'session_closed' && !isMissed && !isCancelled && role === 'trainer' && (
+              <View className="bg-white p-5 rounded-[28px] shadow-sm gap-3">
+                <View className="flex-row items-center gap-2">
+                  <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <Text className="text-emerald-600 text-[10px] font-black uppercase tracking-wider">Session Closed</Text>
+                </View>
+                <Text className="text-zinc-950 text-base font-bold">Session Successfully Completed ✅</Text>
+                <Text className="text-zinc-500 text-xs leading-relaxed">
+                  All milestones and client feedback have been recorded. Payout credits have been processed.
+                </Text>
+              </View>
+            )}
+
+            {/* Module 8: Full Post-Session Customer Experience Panel */}
+            {(currentStatus === 'customer_review_pending' || currentStatus === 'session_closed' || currentStatus === 'workout_completed' || currentStatus === 'trainer_report_submitted') && !isMissed && !isCancelled && (role === 'customer' || role === 'admin') && (
+              <View
+                className="bg-white p-5 rounded-[28px] shadow-sm gap-4"
+                style={{
+                  ...softShadow({ color: '#101828', opacity: 0.04, radius: 12, offsetY: 6 }),
+                }}
+              >
+                <View className="items-center gap-2">
+                  <Text className="text-3xl">🏆</Text>
+                  <Text className="text-zinc-950 text-base font-black uppercase tracking-wider text-center">Session Completed!</Text>
+                  <Text className="text-zinc-500 text-[10px] font-bold text-center mt-0.5">Invoice pass successfully logged.</Text>
+                </View>
+
+                {/* Workout stats metrics grid */}
+                <View className="flex-row justify-between flex-wrap gap-y-3 bg-zinc-50 p-4 rounded-2xl">
+                  <View className="w-[47%] gap-0.5">
+                    <Text className="text-zinc-400 text-[8px] font-black uppercase tracking-wider">Calories burned</Text>
+                    <Text className="text-zinc-900 text-sm font-black">{booking.caloriesBurned || 380} kcal</Text>
+                  </View>
+                  <View className="w-[47%] gap-0.5">
+                    <Text className="text-zinc-400 text-[8px] font-black uppercase tracking-wider">Active Duration</Text>
+                    <Text className="text-zinc-900 text-sm font-black">{booking.durationMinutes || 60} mins</Text>
+                  </View>
+                  <View className="w-[47%] gap-0.5">
+                    <Text className="text-zinc-400 text-[8px] font-black uppercase tracking-wider">Workout Category</Text>
+                    <Text className="text-zinc-900 text-sm font-black">{getDisplayWorkoutTitle(booking.workoutTitle)}</Text>
+                  </View>
+                  <View className="w-[47%] gap-0.5">
+                    <Text className="text-zinc-400 text-[8px] font-black uppercase tracking-wider">Credits Consumed</Text>
+                    <Text className="text-zinc-900 text-sm font-black">1 Credit</Text>
+                  </View>
+                </View>
+
+                {/* AI Personal Wellness Coaching summary feedback */}
+                <View className="bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100/50 gap-1.5">
+                  <View className="flex-row items-center gap-1">
+                    <Feather name="cpu" size={10} color="#4F46E5" />
+                    <Text className="text-[#4F46E5] text-[8px] font-black uppercase tracking-wider">AI Personal Summary</Text>
+                  </View>
+                  <Text className="text-zinc-700 text-[10px] font-semibold leading-relaxed">
+                    Sensational work on today&apos;s session! You maintained a strong spinal posture during the core sets. Your recovery rate index shows continuous improvement. Drink plenty of water and plan a light walk tomorrow.
+                  </Text>
+                </View>
+
+                {/* Recovery Tips checklist */}
+                <View className="gap-2 pl-1">
+                  <Text className="text-zinc-500 text-[8px] font-black uppercase tracking-wider">Premium Recovery checklist</Text>
+                  <View className="gap-1.5">
+                    <View className="flex-row items-center gap-2">
+                      <Feather name="check" size={10} color="#059669" />
+                      <Text className="text-zinc-600 text-[10px] font-medium">Rehydrate: Drink 500ml water within 30 minutes</Text>
+                    </View>
+                    <View className="flex-row items-center gap-2">
+                      <Feather name="check" size={10} color="#059669" />
+                      <Text className="text-zinc-600 text-[10px] font-medium">Stretch: Light hamstring & glute mobility stretches</Text>
+                    </View>
+                    <View className="flex-row items-center gap-2">
+                      <Feather name="check" size={10} color="#059669" />
+                      <Text className="text-zinc-600 text-[10px] font-medium">Nutrition: Eat a high-protein recovery snack/meal</Text>
+                    </View>
+                  </View>
+                </View>
+
+                {/* If Trainer hasn't filed summary yet, show waiting notice */}
+                {currentStatus === 'workout_completed' && (
+                  <View className="bg-amber-50/80 p-3.5 rounded-2xl border border-amber-200/70 flex-row items-center gap-3">
+                    <Feather name="clock" size={16} color="#D97706" />
+                    <View className="flex-1">
+                      <Text className="text-amber-900 text-xs font-bold">Coach Summary Pending</Text>
+                      <Text className="text-amber-700 text-[11px] mt-0.5">
+                        Your coach is submitting your post-workout mobility report. Client rating will unlock shortly.
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                {/* Star-ratings form unlocks only after Trainer has submitted summary report */}
+                {(currentStatus === 'customer_review_pending' || currentStatus === 'trainer_report_submitted') && (
+                  <View className="gap-4 border-t border-zinc-100 pt-4 mt-1">
+                    <Text className="text-zinc-950 text-xs font-black uppercase tracking-wider pl-1 border-b border-zinc-50 pb-2">
+                      Rate Coach {booking?.trainerName ? booking.trainerName.replace(/^Coach\s+/i, '') : 'Trainer'}
+                    </Text>
+
+                    <View className="flex-row justify-around py-1">
+                      {[1, 2, 3, 4, 5].map(s => (
+                        <Pressable key={s} onPress={() => setOverallRating(s)}>
+                          <Text className={`text-2xl ${overallRating === s ? 'scale-125' : 'opacity-35'}`}>⭐</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+
+                    <TextInput
+                      maxLength={250}
+                      value={comments}
+                      onChangeText={setComments}
+                      placeholder="Write feedback comments..."
+                      className="border border-[#E5E7EB] bg-zinc-50 p-3.5 rounded-xl text-xs h-16 font-semibold"
+                    />
+
+                    <Pressable onPress={handleClientFeedbackSubmit} className="w-full bg-zinc-950 py-3.5 rounded-xl items-center justify-center">
+                      <Text className="text-white text-xs font-black uppercase">Submit review</Text>
+                    </Pressable>
+                  </View>
+                )}
+
+                {currentStatus === 'session_closed' && (
+                  <View className="gap-2.5 mt-2 flex-row">
+                    <Pressable
+                      onPress={() => router.push('/booking')}
+                      className="flex-1 bg-zinc-950 py-3 rounded-xl items-center justify-center"
+                    >
+                      <Text className="text-white text-[9px] font-black uppercase tracking-widest">Book Again</Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => Alert.alert('Share Achievement', 'Achievement badge graphics shared successfully!')}
+                      className="flex-1 bg-zinc-100 py-3 rounded-xl items-center justify-center"
+                    >
+                      <Text className="text-zinc-950 text-[9px] font-black uppercase tracking-widest">Share achievements</Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {/* Section 2: Session Overview (Stitch porcelain card) */}
             {(role === 'customer' || role === 'trainer') && (
-              <View className="gap-4">
-                <View className="flex-row items-center justify-between pb-1 border-b border-zinc-100">
-                  <Text className="text-zinc-950 text-sm font-black uppercase tracking-wider">Session Overview</Text>
-                  <View className={`px-2.5 py-0.5 rounded-full ${isMissed
-                      ? 'bg-amber-50 border border-amber-200'
-                      : isCancelled
-                        ? 'bg-red-50 border border-red-200'
-                        : 'bg-zinc-100'
-                    }`}>
-                    <Text className={`text-[10px] font-black uppercase tracking-wider ${isMissed
-                        ? 'text-amber-700'
-                        : isCancelled
-                          ? 'text-rose-600'
-                          : 'text-zinc-600'
-                      }`}>
+              <View className="gap-3">
+                <View className="flex-row items-center justify-between px-0.5">
+                  <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 12, letterSpacing: 1, color: '#0F172A', textTransform: 'uppercase' }}>
+                    Session Overview
+                  </Text>
+                  <View
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: isMissed ? '#FFFBEB' : isCancelled ? '#FFF1F2' : '#F1F5F9',
+                      borderWidth: 1,
+                      borderColor: isMissed ? '#FDE68A' : isCancelled ? '#FECDD3' : '#E2E8F0',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: 'Outfit_700Bold',
+                        fontSize: 10,
+                        letterSpacing: 0.6,
+                        textTransform: 'uppercase',
+                        color: isMissed ? '#B45309' : isCancelled ? '#E11D48' : '#475569',
+                      }}
+                    >
                       {isMissed ? 'Missed Session' : isCancelled ? 'Cancelled Session' : 'Verified Booking'}
                     </Text>
                   </View>
                 </View>
 
-                <View className="gap-3.5">
-                  <View className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Workout Type</Text>
-                    <Text style={{ flex: 1, textAlign: 'right', paddingRight: 2 }} className="text-zinc-950 text-sm font-black">{getDisplayWorkoutTitle(booking.workoutTitle)}</Text>
+                <View
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: 20,
+                    borderWidth: 1,
+                    borderColor: '#E2E8F0',
+                    paddingHorizontal: 18,
+                    paddingVertical: 6,
+                  }}
+                >
+                  <View style={{ gap: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', paddingVertical: 12 }} className="flex-row justify-between items-center">
+                    <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 11, letterSpacing: 0.8, color: '#64748B', textTransform: 'uppercase', flexShrink: 0 }}>Workout Type</Text>
+                    <Text style={{ flex: 1, textAlign: 'right', fontFamily: 'Outfit_600SemiBold', fontSize: 13.5, color: '#0F172A' }}>{getDisplayWorkoutTitle(booking.workoutTitle)}</Text>
                   </View>
-                  <View style={{ gap: 12 }} className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                    <Text style={{ flexShrink: 0, paddingRight: 2 }} className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Date</Text>
-                    <Text style={{ flex: 1, textAlign: 'right', paddingRight: 2 }} className="text-zinc-950 text-sm font-black">
+                  <View style={{ gap: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', paddingVertical: 12 }} className="flex-row justify-between items-center">
+                    <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 11, letterSpacing: 0.8, color: '#64748B', textTransform: 'uppercase', flexShrink: 0 }}>Date</Text>
+                    <Text style={{ flex: 1, textAlign: 'right', fontFamily: 'Outfit_600SemiBold', fontSize: 13.5, color: '#0F172A' }}>
                       {formatToDDMMYYYY(booking.date)}
                     </Text>
                   </View>
-                  <View style={{ gap: 12 }} className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                    <Text style={{ flexShrink: 0, paddingRight: 2 }} className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Time</Text>
-                    <Text style={{ flex: 1, textAlign: 'right', paddingRight: 2 }} className="text-zinc-950 text-sm font-black">{booking.time}</Text>
+                  <View style={{ gap: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', paddingVertical: 12 }} className="flex-row justify-between items-center">
+                    <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 11, letterSpacing: 0.8, color: '#64748B', textTransform: 'uppercase', flexShrink: 0 }}>Time</Text>
+                    <Text style={{ flex: 1, textAlign: 'right', fontFamily: 'Outfit_600SemiBold', fontSize: 13.5, color: '#0F172A' }}>{booking.time}</Text>
                   </View>
                   {role !== 'trainer' && (
-                    <View style={{ gap: 12 }} className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                      <Text style={{ flexShrink: 0, paddingRight: 2 }} className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Duration</Text>
-                      <Text style={{ flex: 1, textAlign: 'right', paddingRight: 2 }} className="text-zinc-950 text-sm font-black">{booking.durationMinutes || 60} Mins</Text>
+                    <View style={{ gap: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', paddingVertical: 12 }} className="flex-row justify-between items-center">
+                      <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 11, letterSpacing: 0.8, color: '#64748B', textTransform: 'uppercase', flexShrink: 0 }}>Duration</Text>
+                      <Text style={{ flex: 1, textAlign: 'right', fontFamily: 'Outfit_600SemiBold', fontSize: 13.5, color: '#0F172A' }}>{booking.durationMinutes || 60} Mins</Text>
                     </View>
                   )}
                   {role === 'trainer' && (
-                    <View className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                      <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Client Reference</Text>
-                      <Text className="text-zinc-950 text-sm font-black font-mono">
+                    <View style={{ gap: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', paddingVertical: 12 }} className="flex-row justify-between items-center">
+                      <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 11, letterSpacing: 0.8, color: '#64748B', textTransform: 'uppercase', flexShrink: 0 }}>Client Reference</Text>
+                      <Text style={{ flex: 1, textAlign: 'right', fontFamily: 'Outfit_600SemiBold', fontSize: 13.5, color: '#0F172A' }}>
                         {`VIRLA-C${booking.id.slice(-6).toUpperCase()}`}
                       </Text>
                     </View>
                   )}
                   {role === 'trainer' && (
-                    <View className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                      <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Gender</Text>
-                      <Text className="text-zinc-950 text-sm font-black">
+                    <View style={{ gap: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', paddingVertical: 12 }} className="flex-row justify-between items-center">
+                      <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 11, letterSpacing: 0.8, color: '#64748B', textTransform: 'uppercase', flexShrink: 0 }}>Gender</Text>
+                      <Text style={{ flex: 1, textAlign: 'right', fontFamily: 'Outfit_600SemiBold', fontSize: 13.5, color: '#0F172A' }}>
                         {getClientGender(booking)}
                       </Text>
                     </View>
                   )}
-                  <View className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Session Format</Text>
-                    <Text className="text-zinc-950 text-sm font-black">
-                      {booking.sessionType === 'COUPLE' ? (role === 'trainer' ? '2-Person Session' : 'Couple Session') : (role === 'trainer' ? 'Solo Session' : 'Solo Session')}
+                  <View style={{ gap: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', paddingVertical: 12 }} className="flex-row justify-between items-center">
+                    <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 11, letterSpacing: 0.8, color: '#64748B', textTransform: 'uppercase', flexShrink: 0 }}>Session Format</Text>
+                    <Text style={{ flex: 1, textAlign: 'right', fontFamily: 'Outfit_600SemiBold', fontSize: 13.5, color: '#0F172A' }}>
+                      {booking.sessionType === 'COUPLE' ? (role === 'trainer' ? '2-Person Session' : 'Couple Session') : 'Solo Session'}
                     </Text>
                   </View>
                   {role !== 'trainer' && (
-                    <View className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                      <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Coach Match</Text>
-                      <Text className="text-zinc-950 text-sm font-black">
+                    <View style={{ gap: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', paddingVertical: 12 }} className="flex-row justify-between items-center">
+                      <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 11, letterSpacing: 0.8, color: '#64748B', textTransform: 'uppercase', flexShrink: 0 }}>Coach Match</Text>
+                      <Text style={{ flex: 1, textAlign: 'right', fontFamily: 'Outfit_600SemiBold', fontSize: 13.5, color: '#0F172A' }}>
                         {booking.preferredCoachId ? 'Favorite Trainer' : 'Virla Top Match'}
                       </Text>
                     </View>
                   )}
-                  <View className="flex-row justify-between items-center border-b border-zinc-100/80 pb-2.5">
-                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">
+                  <View style={{ gap: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', paddingVertical: 12 }} className="flex-row justify-between items-center">
+                    <Text style={{ fontFamily: 'Outfit_600SemiBold', fontSize: 11, letterSpacing: 0.8, color: '#64748B', textTransform: 'uppercase', flexShrink: 0 }}>
                       {role === 'trainer' ? 'Credits' : 'Credits Used'}
                     </Text>
-                    <View className="bg-zinc-100 px-2.5 py-0.5 rounded-md">
-                      <Text className="text-zinc-950 text-xs font-black uppercase tracking-wider">
+                    <View style={{ backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#E2E8F0', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 }}>
+                      <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 11, letterSpacing: 0.6, color: '#0F172A', textTransform: 'uppercase' }}>
                         {booking.sessionType === 'COUPLE'
                           ? (role === 'trainer' ? '2 CREDITS' : '2 Credits')
                           : (role === 'trainer' ? '1 CREDIT' : '1 Credit')}
@@ -1894,161 +2378,40 @@ export default function SessionDetailScreen() {
               </View>
             )}
 
-            {/* Module 4: Premium Coach Profile Card */}
-            {!isPendingDetails && (
-              <View
-                className="bg-white p-5 rounded-[28px] shadow-sm gap-4"
-                style={{
-                  ...softShadow({ color: '#101828', opacity: 0.04, radius: 8, offsetY: 4 }),
-                }}
-              >
-                <View className="flex-row gap-4 items-start">
-                  <AvatarImage uri={booking.trainerPhoto} className="w-14 h-14 rounded-full border border-zinc-200" style={{ width: 56, height: 56 }} />
-                  <View className="flex-1">
-                    <View className="flex-row items-center gap-1.5 flex-wrap">
-                      <Text className="text-zinc-950 text-base font-extrabold">Coach {booking.trainerName}</Text>
-                      <View className="bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100 flex-row items-center gap-1">
-                        <Feather name="check-circle" size={10} color="#059669" />
-                        <Text className="text-emerald-700 text-xs font-bold uppercase">Verified Pro</Text>
-                      </View>
-                    </View>
-                    <Text className="text-zinc-500 text-xs font-semibold mt-0.5">
-                      {booking.trainerLevel || 'Certified'} Coach • {getDisplayWorkoutTitle(booking.workoutTitle)} Specialist
-                    </Text>
-
-                    <View className="flex-row items-center gap-1.5 mt-2 flex-wrap">
-                      <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">⭐ {booking.trainerRating || 4.9}</Text>
-                      <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">💼 {booking.trainerCompletedSessions || 154}+ sessions</Text>
-                      <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">🎯 6+ Years Exp</Text>
-                    </View>
-                  </View>
-                </View>
-
-                <View className="h-[1px] bg-zinc-100" />
-
-                {/* More Details Layout grid */}
-                <View className="flex-row flex-wrap justify-between gap-y-3.5 px-1">
-                  <View className="w-[48%]">
-                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Specialties</Text>
-                    <Text className="text-zinc-800 text-xs font-bold mt-1">{booking.trainerSpeciality || 'Mobility & Core strength'}</Text>
-                  </View>
-                  <View className="w-[48%]">
-                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Languages Spoken</Text>
-                    <Text className="text-zinc-800 text-xs font-bold mt-1">{(booking.trainerLanguages || ['English', 'Hindi', 'Punjabi']).join(', ')}</Text>
-                  </View>
-                  <View className="w-[48%]">
-                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Response Rate</Text>
-                    <Text className="text-zinc-800 text-xs font-bold mt-1">98% (Quick responder)</Text>
-                  </View>
-                  <View className="w-[48%]">
-                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Punctuality Score</Text>
-                    <Text className="text-zinc-800 text-xs font-bold mt-1">99.4% (Always on time)</Text>
-                  </View>
-                </View>
-              </View>
-            )}
-
-            {/* Section 6: Secure Communication Module */}
-            {role === 'customer' && (
-              <View className="gap-3.5 pl-1">
-                <View className="flex-row items-center justify-between pr-2">
-                  <Text className="text-zinc-950 text-sm font-black uppercase tracking-wider">Direct Coach Line</Text>
-                  <View className="bg-zinc-100 px-2.5 py-0.5 rounded-full">
-                    <Text className="text-zinc-700 text-[10px] font-extrabold uppercase tracking-wider">
-                      {isMissed || isCancelled ? 'Closed' : 'Encrypted'}
-                    </Text>
-                  </View>
-                </View>
-
-                <View className="flex-row gap-3">
-                  {/* Secure Message */}
-                  <Pressable
-                    onPress={
-                      isMissed
-                        ? () => Alert.alert('Session Missed', 'This session has been marked as missed and communications are closed.')
-                        : isCancelled
-                          ? () => Alert.alert('Session Cancelled', 'This session has been cancelled and communications are closed.')
-                          : !isAccepted
-                            ? () => Alert.alert('Waiting for Coach', 'You can chat once the trainer has accepted your booking.')
-                            : handleMessage
-                    }
-                    className={`flex-1 py-4 rounded-2xl items-center justify-center flex-row gap-2.5 shadow-sm border ${isMissed || isCancelled ? 'bg-zinc-100 border-zinc-200 opacity-60' : 'bg-zinc-950 border border-zinc-900'
-                      }`}
-                  >
-                    <Feather name="message-square" size={16} color={isMissed || isCancelled ? '#6B7280' : 'white'} />
-                    <Text className={`text-sm font-black tracking-wide ${isMissed || isCancelled ? 'text-zinc-500' : 'text-white'}`}>Message Coach</Text>
-                  </Pressable>
-
-                </View>
-
-                {/* Cancel Booking — visible immediately, before trainer acceptance too */}
-                {canCancelBooking && (
-                  <Pressable
-                    onPress={requestCancelBooking}
-                    className="mt-1 py-3.5 rounded-2xl items-center justify-center flex-row gap-2 bg-white border border-rose-200 active:opacity-70"
-                    accessibilityRole="button"
-                    accessibilityLabel="Cancel booking"
-                  >
-                    <Feather name="x-circle" size={15} color="#E11D48" />
-                    <Text className="text-rose-600 text-sm font-black tracking-wide">Cancel Booking</Text>
-                  </Pressable>
-                )}
-
-                {/* Helper text if Call is disabled */}
-                {(currentStatus === 'session_closed' || booking?.status === 'completed') && (
-                  <Text className="text-zinc-500 text-xs font-semibold text-center mt-1 leading-relaxed">
-                    Direct calling is closed because this session has completed.
-                  </Text>
-                )}
-                {isMissed && (
-                  <Text className="text-zinc-500 text-xs font-semibold text-center mt-1 leading-relaxed">
-                    Direct communications are closed because this session was missed.
-                  </Text>
-                )}
-                {isCancelled && (
-                  <Text className="text-zinc-500 text-xs font-semibold text-center mt-1 leading-relaxed">
-                    Direct communications are closed because this session was cancelled.
-                  </Text>
-                )}
-                {!isMissed && !isCancelled && isAccepted && currentStatus !== 'session_closed' && booking?.status !== 'completed' && getMinutesToSession() > 60 && (
-                  <Text className="text-zinc-600 text-xs font-semibold text-center mt-1 leading-relaxed">
-                    Direct calling unlocks 60 minutes before your scheduled session.
-                  </Text>
-                )}
-                {!isMissed && !isCancelled && !isAccepted && (
-                  <Text className="text-zinc-600 text-xs font-semibold text-center mt-1 leading-relaxed">
-                    Direct communications unlock as soon as your coach accepts the session.
-                  </Text>
-                )}
-              </View>
-            )}
+            {/* Customer Cancel Booking (only when eligible before travel starts) */}
+            {role === 'customer' &&
+              canCancelBooking &&
+              currentStatus !== 'trainer_travelling' &&
+              currentStatus !== 'trainer_arrived' &&
+              currentStatus !== 'otp_verified' &&
+              currentStatus !== 'workout_started' &&
+              currentStatus !== 'workout_completed' &&
+              currentStatus !== 'trainer_report_submitted' &&
+              currentStatus !== 'customer_review_pending' &&
+              currentStatus !== 'session_closed' && (
+                <Pressable
+                  onPress={requestCancelBooking}
+                  className="mt-1 py-3.5 rounded-2xl items-center justify-center flex-row gap-2 bg-white border border-rose-200 active:opacity-70"
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancel booking"
+                >
+                  <Feather name="x-circle" size={15} color="#E11D48" />
+                  <Text className="text-rose-600 text-sm font-black tracking-wide">Cancel Booking</Text>
+                </Pressable>
+              )}
 
             {/* Original Module 5 for Trainers */}
             {role !== 'customer' && !isMissed && !isCancelled && currentStatus !== 'workout_started' && (
               <View className="gap-4 pl-1">
-                <View className="flex-row justify-between items-center">
-                  <Text className="text-zinc-950 text-sm font-extrabold uppercase tracking-wider">Concierge Controls</Text>
-                </View>
-
-                <View className="flex-row justify-between">
+                {currentStatus !== 'session_closed' && booking?.status !== 'completed' && (
                   <Pressable
-                    onPress={isPendingDetails ? () => Alert.alert('Security Lock', 'Communication channel opens 5 hours prior to session.') : handleMessage}
-                    className={`${(currentStatus === 'session_closed' || booking?.status === 'completed') ? 'w-full' : 'w-[48%]'} bg-zinc-950 py-3.5 rounded-2xl items-center justify-center flex-row gap-1.5 shadow-sm`}
+                    onPress={isPendingDetails ? () => Alert.alert('Security Lock', 'Live tracking GPS details lock opens 5 hours prior.') : handleShareLocation}
+                    className="w-full bg-zinc-950 py-3.5 rounded-2xl items-center justify-center flex-row gap-1.5 shadow-sm"
                   >
-                    <Feather name="message-square" size={14} color="white" />
-                    <Text className="text-white text-xs font-bold uppercase">Chat Board</Text>
+                    <Feather name="map-pin" size={14} color="white" />
+                    <Text className="text-white text-xs font-bold uppercase">Share GPS</Text>
                   </Pressable>
-
-                  {currentStatus !== 'session_closed' && booking?.status !== 'completed' && (
-                    <Pressable
-                      onPress={isPendingDetails ? () => Alert.alert('Security Lock', 'Live tracking GPS details lock opens 5 hours prior.') : handleShareLocation}
-                      className="w-[30%] bg-zinc-950 py-3.5 rounded-2xl items-center justify-center flex-row gap-1.5 shadow-sm"
-                    >
-                      <Feather name="map-pin" size={14} color="white" />
-                      <Text className="text-white text-xs font-bold uppercase">Share GPS</Text>
-                    </Pressable>
-                  )}
-                </View>
+                )}
 
                 {/* Dynamic Concierge Action Buttons */}
                 {role === 'trainer' && (
@@ -2157,513 +2520,7 @@ export default function SessionDetailScreen() {
               </View>
             )}
 
-            {/* OTP Display and Trainer Entry Verification */}
-            {currentStatus === 'trainer_arrived' && !isMissed && !isCancelled && (role === 'customer' || role === 'admin') && (
-              <View className="bg-zinc-950 p-6 rounded-[28px] border border-zinc-800 shadow-xl gap-4">
-                <View className="flex-row items-center gap-2">
-                  <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <Text className="text-emerald-400 text-[10px] font-black uppercase tracking-wider">Trainer Checked In</Text>
-                </View>
-                <Text className="text-white text-base font-bold">Your trainer has arrived. Please begin your session.</Text>
-
-                {!showCustomerOtpInput ? (
-                  <Pressable
-                    onPress={() => setShowCustomerOtpInput(true)}
-                    className="w-full bg-[#E11D48] py-4 rounded-[20px] items-center justify-center shadow-sm"
-                  >
-                    <Text className="text-white text-sm font-black uppercase">Start Session</Text>
-                  </Pressable>
-                ) : (
-                  <View className="gap-4 border-t border-zinc-900 pt-4">
-                    <View className="items-center justify-center bg-zinc-900/40 p-4 rounded-2xl gap-1">
-                      <Text className="text-zinc-500 text-[8px] font-black uppercase tracking-widest">Share OTP with Coach</Text>
-                      <Text className="text-white text-4xl font-black tracking-widest mt-1">{booking.otp || '------'}</Text>
-                      <Text className="text-zinc-500 text-[8px] font-bold text-center leading-relaxed mt-1">
-                        Give this 6-digit code to your coach, or verify directly below.
-                      </Text>
-                    </View>
-
-                    <View className="gap-2">
-                      <Text className="text-zinc-400 text-[9px] font-bold uppercase pl-0.5">Or enter OTP on your phone</Text>
-                      <TextInput
-                        value={customerOtpInput}
-                        onChangeText={(v) => setCustomerOtpInput(cleanOtp(v))}
-                        placeholder="0 0 0 0 0 0"
-                        placeholderTextColor="#4B5563"
-                        keyboardType="numeric"
-                        maxLength={6}
-                        className="bg-zinc-900 border border-zinc-800 p-4 rounded-xl text-center text-white text-2xl font-black tracking-widest"
-                      />
-                      <View className="flex-row gap-2 mt-1">
-                        <Pressable
-                          onPress={() => setShowCustomerOtpInput(false)}
-                          className="flex-1 bg-zinc-800 py-3.5 rounded-xl items-center justify-center"
-                        >
-                          <Text className="text-zinc-400 text-xs font-black uppercase">Back</Text>
-                        </Pressable>
-
-                        <Pressable
-                          onPress={handleVerifyCustomerOtp}
-                          className="flex-[1.5] bg-[#E11D48] py-3.5 rounded-xl items-center justify-center"
-                        >
-                          <Text className="text-white text-xs font-black uppercase">Verify & Start</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  </View>
-                )}
-              </View>
-            )}
-
-            {currentStatus === 'trainer_arrived' && !isMissed && !isCancelled && role === 'trainer' && (
-              <View className="bg-zinc-950 p-5 rounded-[28px] border border-zinc-800 gap-4 shadow-xl">
-                <View className="flex-row justify-between items-center border-b border-zinc-900 pb-3">
-                  <View className="flex-1">
-                    <Text className="text-white text-xs font-black uppercase tracking-wider">Client check-in security OTP</Text>
-                    <Text className="text-zinc-500 text-[8px] font-bold mt-0.5">Enter the 6-digit code provided by the client.</Text>
-                  </View>
-                </View>
-
-                {graceTimeLeft > 0 ? (
-                  <View className="gap-3">
-                    <TextInput
-                      value={otpInput}
-                      onChangeText={(v) => setOtpInput(cleanOtp(v))}
-                      placeholder="0 0 0 0 0 0"
-                      placeholderTextColor="#4B5563"
-                      keyboardType="numeric"
-                      maxLength={6}
-                      className="bg-zinc-900 border border-zinc-800 p-4 rounded-xl text-center text-white text-2xl font-black tracking-widest"
-                    />
-                    <Pressable
-                      onPress={handleVerifyOtp}
-                      className="w-full bg-[#E11D48] py-3.5 rounded-xl items-center justify-center"
-                    >
-                      <Text className="text-white text-xs font-black uppercase">Verify Check-In</Text>
-                    </Pressable>
-                  </View>
-                ) : (
-                  <View className="gap-4">
-                    <View className="bg-red-950/20 border border-red-900/30 p-4.5 rounded-2xl items-center gap-2">
-                      <Feather name="alert-triangle" size={24} color="#EF4444" />
-                      <Text className="text-white text-xs font-bold text-center">Grace Period Expired</Text>
-                      <Text className="text-zinc-500 text-[8px] font-medium text-center leading-normal">
-                        Customer has not arrived or checked in within the 15-minute window.
-                      </Text>
-                    </View>
-                    <View className="flex-row gap-3">
-                      <Pressable
-                        onPress={() => {
-                          triggerClientNoShow(booking.id);
-                          Alert.alert('Customer No-Show', 'Report logged successfully.');
-                          handleSafeBack();
-                        }}
-                        className="flex-1 bg-rose-950 border border-rose-900 py-3.5 rounded-xl items-center justify-center"
-                      >
-                        <Text className="text-rose-400 text-xs font-black uppercase">Customer No Show</Text>
-                      </Pressable>
-                      <Pressable
-                        onPress={() => Alert.alert('Contact Support', 'Connecting to VIRLA partner coordinator...')}
-                        className="flex-1 bg-zinc-900 border border-zinc-800 py-3.5 rounded-xl items-center justify-center"
-                      >
-                        <Text className="text-white text-xs font-black uppercase">Contact Support</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                )}
-              </View>
-            )}
-
-            {currentStatus === 'otp_verified' && !isMissed && !isCancelled && (role === 'customer' || role === 'admin') && (
-              <View className="bg-zinc-950 p-6 rounded-[28px] border border-zinc-800 shadow-xl gap-4">
-                <View className="flex-row items-center gap-2">
-                  <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <Text className="text-emerald-400 text-[10px] font-black uppercase tracking-wider">Check-in Verified</Text>
-                </View>
-                <Text className="text-white text-base font-bold">Check-in verified successfully.</Text>
-                <Text className="text-zinc-500 text-xs leading-relaxed">
-                  Waiting for Coach {booking.trainerName} to start the workout. Please prepare for your session.
-                </Text>
-              </View>
-            )}
-
-            {currentStatus === 'otp_verified' && !isMissed && !isCancelled && role === 'trainer' && (
-              <View className="bg-zinc-950 p-6 rounded-[28px] border border-zinc-800 shadow-xl gap-4">
-                <View className="flex-row items-center gap-2">
-                  <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <Text className="text-emerald-400 text-[10px] font-black uppercase tracking-wider">Check-in Verified</Text>
-                </View>
-                <Text className="text-white text-base font-bold">Client check-in verified successfully.</Text>
-                <Text className="text-zinc-500 text-xs leading-relaxed">
-                  The client has been checked in. You are now ready to begin the workout. Tap &quot;Start Workout&quot; below to start the timer.
-                </Text>
-              </View>
-            )}
-
-            {/* Active Workout timer dashboard console */}
-            {currentStatus === 'workout_started' && !isMissed && !isCancelled && (
-              <View className="bg-zinc-950 p-6 rounded-[28px] border border-zinc-800 items-center justify-center gap-3 shadow-xl">
-                <View className="bg-emerald-500/10 border border-emerald-500/25 px-3 py-1 rounded-full flex-row items-center gap-1.5">
-                  <View className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <Text className="text-emerald-400 text-[11px] font-semibold uppercase tracking-wider">Workout In Progress</Text>
-                </View>
-                <Text className="text-white text-5xl font-bold tracking-tight my-1">{formatTime(workoutTimeLeft)}</Text>
-                <Text className="text-zinc-400 text-xs font-normal text-center leading-relaxed max-w-[280px]">
-                  Activity tracker is active. Warm-up drills & conditioning underway.
-                </Text>
-                {role === 'trainer' && (
-                  <Pressable
-                    disabled={workoutTimeLeft > 0}
-                    onPress={async () => {
-                      try {
-                        markSelfUpdate();
-                        setCurrentStatus('workout_completed');
-                        await SessionEngine.completeSession(booking.id);
-                        syncFromDB();
-                        setShowHealthReportModal(true);
-                      } catch (err: any) {
-                        Alert.alert('Completion Error', err.message || 'Could not complete workout.');
-                      }
-                    }}
-                    className={`mt-2 px-8 py-3.5 rounded-2xl items-center justify-center ${workoutTimeLeft > 0 ? 'bg-zinc-800 opacity-50' : 'bg-emerald-600'
-                      }`}
-                  >
-                    <Text className="text-white text-xs font-bold uppercase tracking-wider">
-                      {workoutTimeLeft > 0 ? 'Workout in Progress' : 'Complete Session'}
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
-            )}
-
-            {/* Mandatory Health Update Action Card (For Trainer right after completing workout) */}
-            {currentStatus === 'workout_completed' && role === 'trainer' && !isMissed && !isCancelled && (
-              <View className="bg-white border-2 border-[#E11D48] p-5 rounded-[28px] shadow-lg gap-3.5">
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-row items-center gap-2">
-                    <View className="w-2.5 h-2.5 rounded-full bg-[#E11D48]" />
-                    <Text className="text-[#E11D48] text-xs font-black uppercase tracking-wider">Mandatory Next Step</Text>
-                  </View>
-                  <View className="bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200">
-                    <Text className="text-rose-600 text-[10px] font-black uppercase">Action Required</Text>
-                  </View>
-                </View>
-
-                <Text className="text-zinc-950 text-base font-extrabold">Complete Client Health Update 📋</Text>
-                <Text className="text-zinc-600 text-xs font-medium leading-relaxed">
-                  Record client health status, ongoing injuries, and notes for the next trainer before authorizing session closure.
-                </Text>
-
-                <Pressable
-                  onPress={() => setShowHealthReportModal(true)}
-                  className="w-full bg-[#E11D48] py-4 rounded-2xl items-center justify-center flex-row gap-2 shadow-md active:opacity-90 mt-1"
-                >
-                  <Feather name="clipboard" size={16} color="white" />
-                  <Text className="text-white text-xs font-black uppercase tracking-wider">Open Health Update Form</Text>
-                </Pressable>
-              </View>
-            )}
-
-            {/* Trainer status banner after filing report */}
-            {(currentStatus === 'trainer_report_submitted' || currentStatus === 'customer_review_pending') && !isMissed && !isCancelled && role === 'trainer' && (
-              <View className="bg-white p-5 rounded-[28px] shadow-sm gap-3">
-                <View className="flex-row items-center gap-2">
-                  <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <Text className="text-emerald-600 text-[10px] font-black uppercase tracking-wider">Health Update Recorded</Text>
-                </View>
-                <Text className="text-zinc-950 text-base font-bold">Health Form Successfully Submitted ✅</Text>
-                <Text className="text-zinc-500 text-xs leading-relaxed">
-                  Client health record and alerts have been updated. Waiting for client to submit review and close the session.
-                </Text>
-              </View>
-            )}
-
-            {/* Trainer status banner when session closed */}
-            {currentStatus === 'session_closed' && !isMissed && !isCancelled && role === 'trainer' && (
-              <View className="bg-white p-5 rounded-[28px] shadow-sm gap-3">
-                <View className="flex-row items-center gap-2">
-                  <View className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                  <Text className="text-emerald-600 text-[10px] font-black uppercase tracking-wider">Session Closed</Text>
-                </View>
-                <Text className="text-zinc-950 text-base font-bold">Session Successfully Completed ✅</Text>
-                <Text className="text-zinc-500 text-xs leading-relaxed">
-                  All milestones and client feedback have been recorded. Payout credits have been processed.
-                </Text>
-              </View>
-            )}
-
-            {/* Module 8: Full Post-Session Customer Experience Panel */}
-            {(currentStatus === 'customer_review_pending' || currentStatus === 'session_closed' || currentStatus === 'workout_completed' || currentStatus === 'trainer_report_submitted') && !isMissed && !isCancelled && (role === 'customer' || role === 'admin') && (
-              <View
-                className="bg-white p-5 rounded-[28px] shadow-sm gap-4"
-                style={{
-                  ...softShadow({ color: '#101828', opacity: 0.04, radius: 12, offsetY: 6 }),
-                }}
-              >
-                <View className="items-center gap-2">
-                  <Text className="text-3xl">🏆</Text>
-                  <Text className="text-zinc-950 text-base font-black uppercase tracking-wider text-center">Session Completed!</Text>
-                  <Text className="text-zinc-500 text-[10px] font-bold text-center mt-0.5">Invoice pass successfully logged.</Text>
-                </View>
-
-                {/* Workout stats metrics grid */}
-                <View className="flex-row justify-between flex-wrap gap-y-3 bg-zinc-50 p-4 rounded-2xl">
-                  <View className="w-[47%] gap-0.5">
-                    <Text className="text-zinc-400 text-[8px] font-black uppercase tracking-wider">Calories burned</Text>
-                    <Text className="text-zinc-900 text-sm font-black">{booking.caloriesBurned || 380} kcal</Text>
-                  </View>
-                  <View className="w-[47%] gap-0.5">
-                    <Text className="text-zinc-400 text-[8px] font-black uppercase tracking-wider">Active Duration</Text>
-                    <Text className="text-zinc-900 text-sm font-black">{booking.durationMinutes || 60} mins</Text>
-                  </View>
-                  <View className="w-[47%] gap-0.5">
-                    <Text className="text-zinc-400 text-[8px] font-black uppercase tracking-wider">Workout Category</Text>
-                    <Text className="text-zinc-900 text-sm font-black">{getDisplayWorkoutTitle(booking.workoutTitle)}</Text>
-                  </View>
-                  <View className="w-[47%] gap-0.5">
-                    <Text className="text-zinc-400 text-[8px] font-black uppercase tracking-wider">Credits Consumed</Text>
-                    <Text className="text-zinc-900 text-sm font-black">1 Credit</Text>
-                  </View>
-                </View>
-
-                {/* AI Personal Wellness Coaching summary feedback */}
-                <View className="bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100/50 gap-1.5">
-                  <View className="flex-row items-center gap-1">
-                    <Feather name="cpu" size={10} color="#4F46E5" />
-                    <Text className="text-[#4F46E5] text-[8px] font-black uppercase tracking-wider">AI Personal Summary</Text>
-                  </View>
-                  <Text className="text-zinc-700 text-[10px] font-semibold leading-relaxed">
-                    Sensational work on today&apos;s session! You maintained a strong spinal posture during the core sets. Your recovery rate index shows continuous improvement. Drink plenty of water and plan a light walk tomorrow.
-                  </Text>
-                </View>
-
-                {/* Recovery Tips checklist */}
-                <View className="gap-2 pl-1">
-                  <Text className="text-zinc-500 text-[8px] font-black uppercase tracking-wider">Premium Recovery checklist</Text>
-                  <View className="gap-1.5">
-                    <View className="flex-row items-center gap-2">
-                      <Feather name="check" size={10} color="#059669" />
-                      <Text className="text-zinc-600 text-[10px] font-medium">Rehydrate: Drink 500ml water within 30 minutes</Text>
-                    </View>
-                    <View className="flex-row items-center gap-2">
-                      <Feather name="check" size={10} color="#059669" />
-                      <Text className="text-zinc-600 text-[10px] font-medium">Stretch: Light hamstring & glute mobility stretches</Text>
-                    </View>
-                    <View className="flex-row items-center gap-2">
-                      <Feather name="check" size={10} color="#059669" />
-                      <Text className="text-zinc-600 text-[10px] font-medium">Nutrition: Eat a high-protein recovery snack/meal</Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* If Trainer hasn't filed summary yet, show waiting notice */}
-                {currentStatus === 'workout_completed' && (
-                  <View className="bg-amber-50/80 p-3.5 rounded-2xl border border-amber-200/70 flex-row items-center gap-3">
-                    <Feather name="clock" size={16} color="#D97706" />
-                    <View className="flex-1">
-                      <Text className="text-amber-900 text-xs font-bold">Coach Summary Pending</Text>
-                      <Text className="text-amber-700 text-[11px] mt-0.5">
-                        Your coach is submitting your post-workout mobility report. Client rating will unlock shortly.
-                      </Text>
-                    </View>
-                  </View>
-                )}
-
-                {/* Star-ratings form unlocks only after Trainer has submitted summary report */}
-                {(currentStatus === 'customer_review_pending' || currentStatus === 'trainer_report_submitted') && (
-                  <View className="gap-4 border-t border-zinc-100 pt-4 mt-1">
-                    <Text className="text-zinc-950 text-xs font-black uppercase tracking-wider pl-1 border-b border-zinc-50 pb-2">
-                      Rate Coach {booking?.trainerName ? booking.trainerName.replace(/^Coach\s+/i, '') : 'Trainer'}
-                    </Text>
-
-                    <View className="flex-row justify-around py-1">
-                      {[1, 2, 3, 4, 5].map(s => (
-                        <Pressable key={s} onPress={() => setOverallRating(s)}>
-                          <Text className={`text-2xl ${overallRating === s ? 'scale-125' : 'opacity-35'}`}>⭐</Text>
-                        </Pressable>
-                      ))}
-                    </View>
-
-                    <TextInput
-                      maxLength={250}
-                      value={comments}
-                      onChangeText={setComments}
-                      placeholder="Write feedback comments..."
-                      className="border border-[#E5E7EB] bg-zinc-50 p-3.5 rounded-xl text-xs h-16 font-semibold"
-                    />
-
-                    <Pressable onPress={handleClientFeedbackSubmit} className="w-full bg-zinc-950 py-3.5 rounded-xl items-center justify-center">
-                      <Text className="text-white text-xs font-black uppercase">Submit review</Text>
-                    </Pressable>
-                  </View>
-                )}
-
-                {currentStatus === 'session_closed' && (
-                  <View className="gap-2.5 mt-2 flex-row">
-                    <Pressable
-                      onPress={() => router.push('/booking')}
-                      className="flex-1 bg-zinc-950 py-3 rounded-xl items-center justify-center"
-                    >
-                      <Text className="text-white text-[9px] font-black uppercase tracking-widest">Book Again</Text>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() => Alert.alert('Share Achievement', 'Achievement badge graphics shared successfully!')}
-                      className="flex-1 bg-zinc-100 py-3 rounded-xl items-center justify-center"
-                    >
-                      <Text className="text-zinc-950 text-[9px] font-black uppercase tracking-widest">Share achievements</Text>
-                    </Pressable>
-                  </View>
-                )}
-              </View>
-            )}
-
-            {/* Session Timeline tracker */}
-            <View className="gap-4">
-              <View className="flex-row items-center justify-between pb-3 border-b border-zinc-100">
-                <View>
-                  <Text className="text-zinc-950 text-sm font-bold uppercase tracking-wider">
-                    Session Timeline
-                  </Text>
-                  <Text className="text-zinc-500 text-xs font-normal mt-0.5">
-                    {isMissed || isCancelled ? 'Status history of your session' : 'Live progress of your session'}
-                  </Text>
-                </View>
-                <View className={`px-2.5 py-1 rounded-full border flex-row items-center gap-1.5 ${isMissed
-                    ? 'bg-amber-50 border-amber-200'
-                    : isCancelled
-                      ? 'bg-rose-50 border-rose-200'
-                      : 'bg-emerald-50 border-emerald-200/80'
-                  }`}>
-                  <View className={`w-2 h-2 rounded-full ${isMissed ? 'bg-amber-500' : isCancelled ? 'bg-rose-500' : 'bg-emerald-500'
-                    }`} />
-                  <Text className={`text-[11px] font-semibold tracking-wide uppercase ${isMissed ? 'text-amber-700' : isCancelled ? 'text-rose-700' : 'text-emerald-700'
-                    }`}>
-                    {isMissed ? 'Missed' : isCancelled ? 'Cancelled' : 'Live Sync'}
-                  </Text>
-                </View>
-              </View>
-
-              <View className="gap-0 mt-1">
-                {timelineStages.map((item, idx) => {
-                  const isTerminalMissed = item === 'session_missed';
-                  const isTerminalCancelled = item === 'session_cancelled';
-                  const isTerminal = isTerminalMissed || isTerminalCancelled;
-                  const isReachedStage = (isMissed || isCancelled) && idx === reachedStageIndex;
-                  // In cancelled or missed sessions, only mark stages strictly prior to the reached stage as completed
-                  const isCompleted = isTerminal
-                    ? false
-                    : (isMissed || isCancelled
-                      ? idx < reachedStageIndex
-                      : stagesList.indexOf(currentStatus) > idx);
-                  const isCurrent = !isMissed && !isCancelled && currentStatus === item;
-                  const isLast = idx === timelineStages.length - 1;
-                  const meta = getStageMeta(item);
-
-                  return (
-                    <View key={item} className="flex-row items-start gap-3.5">
-                      {/* Left icon node and vertical line */}
-                      <View className="items-center">
-                        <TimelineNode
-                          isCurrent={isCurrent}
-                          nodeClass={
-                            isTerminalMissed ? 'bg-amber-500 border-amber-300 shadow-sm'
-                            : isTerminalCancelled ? 'bg-rose-500 border-rose-300 shadow-sm'
-                            : isReachedStage ? (isMissed ? 'border-amber-500 bg-amber-50 shadow-sm' : 'border-rose-500 bg-rose-50 shadow-sm')
-                            : isCompleted ? 'bg-emerald-500 border-emerald-500 shadow-sm'
-                            : isCurrent ? 'bg-[#E11D48] border-rose-300 shadow-md'
-                            : 'border-zinc-300 bg-white'
-                          }
-                        >
-                          {isTerminalMissed ? (
-                            <Feather name="alert-triangle" size={13} color="white" />
-                          ) : isTerminalCancelled ? (
-                            <Feather name="x" size={13} color="white" />
-                          ) : isReachedStage ? (
-                            <Feather name={meta.icon as any} size={13} color={isMissed ? '#D97706' : '#E11D48'} />
-                          ) : isCompleted ? (
-                            <Feather name="check" size={13} color="white" />
-                          ) : isCurrent ? (
-                            <Feather name={meta.icon as any} size={13} color="white" />
-                          ) : (
-                            <Text className="text-zinc-500 text-xs font-semibold">{idx + 1}</Text>
-                          )}
-                        </TimelineNode>
-
-                        {/* Connector line */}
-                        {!isLast && (
-                          <View
-                            className={`w-[2px] my-1 ${isCompleted ? 'bg-emerald-500' : isReachedStage ? (isMissed ? 'bg-amber-300' : 'bg-rose-300') : isCurrent ? 'bg-rose-200' : 'bg-zinc-200'
-                              }`}
-                            style={{ height: 28 }}
-                          />
-                        )}
-                      </View>
-
-                      {/* Content details */}
-                      <View className="flex-1 pt-0.5 pb-2">
-                        <View className="flex-row items-center justify-between pr-1">
-                          <Text className={`text-sm tracking-tight ${isTerminalMissed
-                              ? 'font-bold text-amber-700'
-                              : isTerminalCancelled
-                                ? 'font-bold text-rose-700'
-                                : isReachedStage
-                                  ? (isMissed ? 'font-bold text-amber-800' : 'font-bold text-rose-800')
-                                  : isCurrent
-                                    ? 'font-bold text-[#E11D48]'
-                                    : isCompleted
-                                      ? 'font-semibold text-zinc-900'
-                                      : 'font-medium text-zinc-600'
-                            }`}>
-                            {meta.title}
-                          </Text>
-
-                          {isTerminalMissed && (
-                            <View className="bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                              <Text className="text-amber-700 text-[10px] font-semibold uppercase tracking-wider">Missed</Text>
-                            </View>
-                          )}
-                          {isTerminalCancelled && (
-                            <View className="bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
-                              <Text className="text-rose-600 text-[10px] font-semibold uppercase tracking-wider">Cancelled</Text>
-                            </View>
-                          )}
-                          {isReachedStage && (
-                            <View className={`px-2 py-0.5 rounded-full border ${isMissed ? 'bg-amber-50 border-amber-200' : 'bg-rose-50 border-rose-200'}`}>
-                              <Text className={`text-[10px] font-semibold uppercase tracking-wider ${isMissed ? 'text-amber-700' : 'text-rose-600'}`}>Reached</Text>
-                            </View>
-                          )}
-                          {isCurrent && (
-                            <View className="bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
-                              <Text className="text-rose-600 text-[10px] font-semibold uppercase tracking-wider">Active</Text>
-                            </View>
-                          )}
-                          {isCompleted && (
-                            <Text className="text-emerald-700 text-xs font-semibold">Done</Text>
-                          )}
-                        </View>
-
-                        <Text className={`text-xs mt-0.5 leading-normal ${isTerminalMissed
-                            ? 'text-amber-700/90 font-normal'
-                            : isTerminalCancelled
-                              ? 'text-rose-700/90 font-normal'
-                              : isReachedStage
-                                ? (isMissed ? 'text-amber-700/90 font-normal' : 'text-rose-700/90 font-normal')
-                                : isCurrent
-                                  ? 'text-rose-700/90 font-normal'
-                                  : isCompleted
-                                    ? 'text-zinc-600 font-normal'
-                                    : 'text-zinc-500 font-normal'
-                          }`}>
-                          {meta.desc}
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-
+            {/* Session Timeline moved to NativeSheet modal (opened via top pill) */}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -2819,6 +2676,173 @@ export default function SessionDetailScreen() {
           onSubmit={handleHealthReportSubmit}
         />
       )}
+
+      {/* About Trainer NativeSheet Modal */}
+      <NativeSheet visible={showTrainerInfoModal} onClose={() => setShowTrainerInfoModal(false)} backgroundColor="#FFFFFF">
+        <View style={{ padding: 20, paddingBottom: Math.max(insets.bottom, 24), gap: 16 }}>
+          <View className="flex-row items-center justify-between pb-3 border-b border-zinc-100">
+            <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 16, color: '#0F172A' }}>
+              About Trainer
+            </Text>
+            <Pressable
+              onPress={() => setShowTrainerInfoModal(false)}
+              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name="close" size={16} color="#0F172A" />
+            </Pressable>
+          </View>
+
+          <View className="flex-row gap-4 items-start">
+            <AvatarImage uri={booking?.trainerPhoto} className="w-14 h-14 rounded-full border border-zinc-200" style={{ width: 56, height: 56 }} />
+            <View className="flex-1">
+              <View className="flex-row items-center gap-1.5 flex-wrap">
+                <Text className="text-zinc-950 text-base font-extrabold">Coach {booking?.trainerName}</Text>
+                <View className="bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100 flex-row items-center gap-1">
+                  <Feather name="check-circle" size={10} color="#059669" />
+                  <Text className="text-emerald-700 text-xs font-bold uppercase">Verified Pro</Text>
+                </View>
+              </View>
+              <Text className="text-zinc-500 text-xs font-semibold mt-0.5">
+                {booking?.trainerLevel || 'Certified'} Coach • {getDisplayWorkoutTitle(booking?.workoutTitle || '')} Specialist
+              </Text>
+              <View className="flex-row items-center gap-1.5 mt-2 flex-wrap">
+                <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">⭐ {booking?.trainerRating || 4.9}</Text>
+                <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">💼 {booking?.trainerCompletedSessions || 154}+ sessions</Text>
+                <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">🎯 6+ Years Exp</Text>
+              </View>
+            </View>
+          </View>
+
+          <View className="h-[1px] bg-zinc-100" />
+
+          <View className="flex-row flex-wrap justify-between gap-y-3.5 px-1">
+            <View className="w-[48%]">
+              <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Specialties</Text>
+              <Text className="text-zinc-800 text-xs font-bold mt-1">{booking?.trainerSpeciality || 'Mobility & Core strength'}</Text>
+            </View>
+            <View className="w-[48%]">
+              <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Languages Spoken</Text>
+              <Text className="text-zinc-800 text-xs font-bold mt-1">{(booking?.trainerLanguages || ['English', 'Hindi', 'Punjabi']).join(', ')}</Text>
+            </View>
+            <View className="w-[48%]">
+              <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Response Rate</Text>
+              <Text className="text-zinc-800 text-xs font-bold mt-1">98% (Quick responder)</Text>
+            </View>
+            <View className="w-[48%]">
+              <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Punctuality Score</Text>
+              <Text className="text-zinc-800 text-xs font-bold mt-1">99.4% (Always on time)</Text>
+            </View>
+          </View>
+        </View>
+      </NativeSheet>
+
+      {/* Session Timeline NativeSheet Modal */}
+      <NativeSheet visible={showTimelineModal} onClose={() => setShowTimelineModal(false)} fullHeight backgroundColor="#FFFFFF">
+        <View style={{ height: Math.round(Dimensions.get('window').height * 0.8), width: '100%', padding: 20 }}>
+          <View className="flex-row items-center justify-between pb-3 border-b border-zinc-100 mb-3">
+            <View>
+              <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 16, color: '#0F172A' }}>
+                Session Timeline
+              </Text>
+              <Text style={{ fontFamily: 'Outfit_400Regular', fontSize: 12, color: '#64748B', marginTop: 2 }}>
+                {isMissed || isCancelled ? 'Status history of your session' : 'Live progress of your session'}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => setShowTimelineModal(false)}
+              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name="close" size={16} color="#0F172A" />
+            </Pressable>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+            {timelineStages.map((item, idx) => {
+              const isTerminalMissed = item === 'session_missed';
+              const isTerminalCancelled = item === 'session_cancelled';
+              const isTerminal = isTerminalMissed || isTerminalCancelled;
+              const isReachedStage = (isMissed || isCancelled) && idx === reachedStageIndex;
+              const isCompleted = isTerminal
+                ? false
+                : (isMissed || isCancelled
+                  ? idx < reachedStageIndex
+                  : stagesList.indexOf(currentStatus) > idx);
+              const isCurrent = !isMissed && !isCancelled && currentStatus === item;
+              const isLast = idx === timelineStages.length - 1;
+              const meta = getStageMeta(item);
+
+              return (
+                <View key={item} className="flex-row items-start gap-3.5">
+                  <View className="items-center">
+                    <TimelineNode
+                      isCurrent={isCurrent}
+                      nodeClass={
+                        isTerminalMissed ? 'bg-amber-500 border-amber-300 shadow-sm'
+                        : isTerminalCancelled ? 'bg-rose-500 border-rose-300 shadow-sm'
+                        : isReachedStage ? (isMissed ? 'border-amber-500 bg-amber-50 shadow-sm' : 'border-rose-500 bg-rose-50 shadow-sm')
+                        : isCompleted ? 'bg-emerald-500 border-emerald-500 shadow-sm'
+                        : isCurrent ? 'bg-[#E11D48] border-rose-300 shadow-md'
+                        : 'border-zinc-300 bg-white'
+                      }
+                    >
+                      {isTerminalMissed ? (
+                        <Feather name="alert-triangle" size={13} color="white" />
+                      ) : isTerminalCancelled ? (
+                        <Feather name="x" size={13} color="white" />
+                      ) : isReachedStage ? (
+                        <Feather name={meta.icon as any} size={13} color={isMissed ? '#D97706' : '#E11D48'} />
+                      ) : isCompleted ? (
+                        <Feather name="check" size={13} color="white" />
+                      ) : isCurrent ? (
+                        <Feather name={meta.icon as any} size={13} color="white" />
+                      ) : (
+                        <Text className="text-zinc-500 text-xs font-semibold">{idx + 1}</Text>
+                      )}
+                    </TimelineNode>
+
+                    {!isLast && (
+                      <View
+                        className={`w-[2px] my-1 ${isCompleted ? 'bg-emerald-500' : isReachedStage ? (isMissed ? 'bg-amber-300' : 'bg-rose-300') : isCurrent ? 'bg-rose-200' : 'bg-zinc-200'}`}
+                        style={{ height: 28 }}
+                      />
+                    )}
+                  </View>
+
+                  <View className="flex-1 pt-0.5 pb-2">
+                    <View className="flex-row items-center justify-between pr-1">
+                      <Text className={`text-sm tracking-tight ${isTerminalMissed
+                          ? 'font-bold text-amber-700'
+                          : isTerminalCancelled
+                            ? 'font-bold text-rose-700'
+                            : isReachedStage
+                              ? (isMissed ? 'font-bold text-amber-800' : 'font-bold text-rose-800')
+                              : isCurrent
+                                ? 'font-bold text-[#E11D48]'
+                                : isCompleted
+                                  ? 'font-semibold text-zinc-900'
+                                  : 'font-medium text-zinc-600'
+                        }`}>
+                        {meta.title}
+                      </Text>
+                      {isCurrent && (
+                        <View className="bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
+                          <Text className="text-rose-600 text-[10px] font-semibold uppercase tracking-wider">Active</Text>
+                        </View>
+                      )}
+                      {isCompleted && (
+                        <Text className="text-emerald-700 text-xs font-semibold">Done</Text>
+                      )}
+                    </View>
+                    <Text className="text-xs text-zinc-500 mt-0.5 leading-normal">
+                      {meta.desc}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </NativeSheet>
     </View>
   );
 }

@@ -13,8 +13,8 @@ export function BookingStatusBadge({ status, className = '' }: BookingStatusBadg
       label: 'Upcoming',
     },
     completed: {
-      bg: 'bg-zinc-50 border-zinc-200/50',
-      text: 'text-zinc-500',
+      bg: 'bg-emerald-50 border-emerald-200',
+      text: 'text-emerald-700',
       label: 'Completed',
     },
     cancelled: {

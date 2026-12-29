@@ -65,7 +65,7 @@ export default function ProgressScreen() {
       materialColors = useMaterialColorsSafe();
     } catch { }
   }
-  const systemBgColor = materialColors?.background || materialColors?.surface || '#FCF5F5';
+  const systemBgColor = materialColors?.background || materialColors?.surface || '#FAFAFC';
 
   const { bookings, completedJobs, upcomingJobs, cancelledJobs, totalCompleted, totalUpcoming, rawEffectiveSessions, effectiveSessions, streak, monthlyEarnings } = useMemo(() => {
     const bk = user.id
@@ -399,12 +399,12 @@ export default function ProgressScreen() {
   const userName = userProfile.name || user?.name || (role === 'trainer' ? 'Trainer' : 'User');
 
   return (
-            <View style={{ flex: 1, backgroundColor: role === 'trainer' ? '#FCF5F5' : '#F8F9FC' }}>
-              <View className="flex-1 relative" style={{ backgroundColor: role === 'trainer' ? '#FCF5F5' : '#F8F9FC' }}>
+            <View style={{ flex: 1, backgroundColor: role === 'trainer' ? '#FAFAFC' : '#F8F9FC' }}>
+              <View className="flex-1 relative" style={{ backgroundColor: role === 'trainer' ? '#FAFAFC' : '#F8F9FC' }}>
                 {/* Sticky Top Header — flat bottom, no radius */}
                 <View
                   style={{
-                    backgroundColor: role === 'trainer' ? '#FCF5F5' : '#F8F9FC',
+                    backgroundColor: role === 'trainer' ? '#FAFAFC' : '#F8F9FC',
                     paddingTop: insets.top + 6,
                     zIndex: 40,
                   }}
@@ -449,7 +449,7 @@ export default function ProgressScreen() {
                           borderTopLeftRadius: 48,
                           borderTopRightRadius: 48,
                           overflow: 'hidden',
-                          backgroundColor: role === 'trainer' ? '#FCF5F5' : '#F8F9FC',
+                          backgroundColor: role === 'trainer' ? '#FAFAFC' : '#F8F9FC',
                         }}
                       >
                       {/* Scrollable Content: Pure UI Thread Scrolling */}
