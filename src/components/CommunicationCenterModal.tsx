@@ -25,8 +25,8 @@ export const CommunicationCenterModal: React.FC<CommunicationCenterModalProps> =
   const handleDismiss = () => onClose();
 
   return (
-    <NativeSheet visible={visible} onClose={handleDismiss}>
-      <View style={{ paddingBottom: safeBottomPadding }} className="w-full px-5 pt-3 pb-2 gap-1.5">
+    <NativeSheet visible={visible} onClose={handleDismiss} backgroundColor="#FAFAFC" contentColor="#0F172A">
+      <View style={{ paddingBottom: safeBottomPadding, backgroundColor: '#FAFAFC' }} className="w-full px-5 pt-3 pb-2 gap-1.5">
             {/* Modal Header */}
             <View className="pb-1 px-1">
               <Text className="text-zinc-900 text-base font-bold tracking-tight">
