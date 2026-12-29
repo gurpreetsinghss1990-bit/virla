@@ -610,19 +610,7 @@ export default function SessionDetailScreen() {
 
   const [otpInput, setOtpInput] = useState('');
 
-  let materialColors: any = null;
-  if (Platform.OS === 'android' && useMaterialColorsSafe) {
-    try {
-      materialColors = useMaterialColorsSafe();
-    } catch {}
-  }
-
-  const backgroundColor = useMemo(() => {
-    if (Platform.OS === 'android' && materialColors?.background) {
-      return materialColors.background;
-    }
-    return '#FCF5F5';
-  }, [materialColors]);
+  const backgroundColor = '#FCF5F5';
 
   // Rating review feedback states
   const [overallRating, setOverallRating] = useState(5);

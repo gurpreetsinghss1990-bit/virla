@@ -273,19 +273,7 @@ export default function NotificationsScreen() {
     }
   };
 
-  let materialColors: any = null;
-  if (Platform.OS === 'android' && useMaterialColorsSafe) {
-    try {
-      materialColors = useMaterialColorsSafe();
-    } catch {}
-  }
-
-  const backgroundColor = useMemo(() => {
-    if (Platform.OS === 'android' && materialColors?.background) {
-      return materialColors.background;
-    }
-    return '#FAF1F1';
-  }, [materialColors]);
+  const backgroundColor = '#FAF1F1';
 
   return (
     <View style={{ flex: 1, backgroundColor, position: 'relative' }}>

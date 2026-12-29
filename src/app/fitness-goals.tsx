@@ -114,20 +114,7 @@ export default function FitnessGoalsScreen() {
     }
   }, [persistGoals, router]);
 
-  let materialColors: any = null;
-  if (Platform.OS === 'android' && useMaterialColorsSafe) {
-    try {
-      materialColors = useMaterialColorsSafe();
-    } catch {}
-  }
-
-  // Use Android system dynamic color if available, else gracefully fallback to '#FCF5F5'
-  const backgroundColor = useMemo(() => {
-    if (Platform.OS === 'android' && materialColors?.background) {
-      return materialColors.background;
-    }
-    return FALLBACK_BACKGROUND_COLOR;
-  }, [materialColors]);
+  const backgroundColor = FALLBACK_BACKGROUND_COLOR;
 
   return (
     <View style={{ flex: 1, backgroundColor }}>

@@ -25,13 +25,7 @@ export default function MessagesScreen() {
   const { role } = useUserStore();
   const [searchQuery, setSearchQuery] = useState('');
 
-  let materialColors: any = null;
-  if (useMaterialColorsSafe) {
-    try {
-      materialColors = useMaterialColorsSafe();
-    } catch {}
-  }
-  const backgroundColor = materialColors?.background || '#FFFFFF';
+  const backgroundColor = '#FFFFFF';
 
   // ponytail: "live" = upcoming session inside the 60-min window. Same rule as chat/call lock.
   const getMinutesToSession = (b: (typeof bookings)[number]): number => {
