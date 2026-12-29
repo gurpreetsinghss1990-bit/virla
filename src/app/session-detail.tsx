@@ -937,28 +937,33 @@ export default function SessionDetailScreen() {
     }, 0);
   };
 
-  const handleOpenSupport = async () => {
+  const handleOpenSupport = () => {
     const currentBookingId = booking?.id || bookingId;
     if (!currentBookingId) {
       setShowRaiseTicketModal(true);
       return;
     }
 
-    try {
-      // 1. Check if a support ticket already exists for this booking ID
-      const existingTicket = await Database.getRecentTicketForBooking(currentBookingId);
-      if (existingTicket) {
-        // Direct open existing support chatbox!
-        setActiveChatTicket(existingTicket);
-        setShowSupportChatModal(true);
-        return;
-      }
-    } catch (e) {
-      console.warn('[SessionDetail] Check existing ticket warning:', e);
+    // Open immediately without blocking on network
+    if (activeChatTicket && activeChatTicket.booking_id === currentBookingId) {
+      setShowSupportChatModal(true);
+      return;
     }
 
-    // 2. If no ticket created yet, open raise modal so user can create first
     setShowRaiseTicketModal(true);
+
+    // Check in background if a ticket already exists; if so, switch straight to chat
+    Database.getRecentTicketForBooking(currentBookingId)
+      .then((existingTicket) => {
+        if (existingTicket) {
+          setActiveChatTicket(existingTicket);
+          setShowRaiseTicketModal(false);
+          setShowSupportChatModal(true);
+        }
+      })
+      .catch((e) => {
+        console.warn('[SessionDetail] Check existing ticket warning:', e);
+      });
   };
 
   const handleShareLocation = () => {
