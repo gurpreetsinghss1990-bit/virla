@@ -2677,63 +2677,131 @@ export default function SessionDetailScreen() {
         />
       )}
 
-      {/* About Trainer NativeSheet Modal */}
+      {/* About Trainer NativeSheet Modal — Honest, Real DB Metrics (Stage 1 Cold-Start vs Stage 2 Live Stats) */}
       <NativeSheet visible={showTrainerInfoModal} onClose={() => setShowTrainerInfoModal(false)} backgroundColor="#FFFFFF">
-        <View style={{ padding: 20, paddingBottom: Math.max(insets.bottom, 24), gap: 16 }}>
-          <View className="flex-row items-center justify-between pb-3 border-b border-zinc-100">
-            <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 16, color: '#0F172A' }}>
-              About Trainer
-            </Text>
-            <Pressable
-              onPress={() => setShowTrainerInfoModal(false)}
-              style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name="close" size={16} color="#0F172A" />
-            </Pressable>
-          </View>
+        {(() => {
+          const coachObj = (Database.schema.coaches || []).find(
+            (c) => (booking?.trainerId && c.id === booking.trainerId) || (booking?.trainerName && c.name === booking.trainerName)
+          );
+          const realSessions = coachObj?.completedSessions ?? booking?.trainerCompletedSessions ?? 0;
+          const realRating = coachObj?.rating ?? booking?.trainerRating ?? 0;
+          const ratingCount = coachObj?.reviews?.length ?? 0;
+          const realExpYears = coachObj?.yearsExperience ?? 0;
+          const isVerified = coachObj?.verifiedBadge ?? false;
+          const isPro = realSessions >= 20 && realRating >= 4.7;
+          const isStage2 = realSessions >= 5;
+          const showRating = ratingCount >= 3 && realRating > 0;
+          const realSpeciality = (booking?.trainerSpeciality || coachObj?.specialty || coachObj?.specialization || '').trim();
+          const realLanguages = (
+            booking?.trainerLanguages && booking.trainerLanguages.length > 0
+              ? booking.trainerLanguages
+              : (coachObj?.languages || [])
+          ).filter(Boolean);
+          const realResponseRate = isStage2 && typeof coachObj?.attendanceRate === 'number' && coachObj.attendanceRate > 0
+            ? Math.round(coachObj.attendanceRate)
+            : null;
+          const realPunctuality = isStage2 && typeof coachObj?.punctualityRate === 'number' && coachObj.punctualityRate > 0
+            ? Math.round(coachObj.punctualityRate)
+            : null;
 
-          <View className="flex-row gap-4 items-start">
-            <AvatarImage uri={booking?.trainerPhoto} className="w-14 h-14 rounded-full border border-zinc-200" style={{ width: 56, height: 56 }} />
-            <View className="flex-1">
-              <View className="flex-row items-center gap-1.5 flex-wrap">
-                <Text className="text-zinc-950 text-base font-extrabold">Coach {booking?.trainerName}</Text>
-                <View className="bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100 flex-row items-center gap-1">
-                  <Feather name="check-circle" size={10} color="#059669" />
-                  <Text className="text-emerald-700 text-xs font-bold uppercase">Verified Pro</Text>
+          return (
+            <View style={{ padding: 20, paddingBottom: Math.max(insets.bottom, 24), gap: 16 }}>
+              <View className="flex-row items-center justify-between pb-3 border-b border-zinc-100">
+                <Text style={{ fontFamily: 'Outfit_700Bold', fontSize: 16, color: '#0F172A' }}>
+                  About Trainer
+                </Text>
+                <Pressable
+                  onPress={() => setShowTrainerInfoModal(false)}
+                  style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Ionicons name="close" size={16} color="#0F172A" />
+                </Pressable>
+              </View>
+
+              <View className="flex-row gap-4 items-start">
+                <AvatarImage uri={booking?.trainerPhoto} className="w-14 h-14 rounded-full border border-zinc-200" style={{ width: 56, height: 56 }} />
+                <View className="flex-1">
+                  <View className="flex-row items-center gap-1.5 flex-wrap">
+                    <Text className="text-zinc-950 text-base font-extrabold">Coach {booking?.trainerName}</Text>
+                    {isVerified && (
+                      <View className="bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100 flex-row items-center gap-1">
+                        <Feather name="check-circle" size={10} color="#059669" />
+                        <Text className="text-emerald-700 text-[10px] font-bold uppercase">
+                          {isPro ? 'Pro • ID & Cert Verified' : 'ID & Cert Verified'}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text className="text-zinc-500 text-xs font-semibold mt-0.5">
+                    {booking?.trainerLevel || coachObj?.level || 'Certified'} Coach • {getDisplayWorkoutTitle(booking?.workoutTitle || '')} Specialist
+                  </Text>
+
+                  <View className="flex-row items-center gap-1.5 mt-2 flex-wrap">
+                    {showRating ? (
+                      <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">
+                        ⭐ {Number(realRating).toFixed(1)} ({ratingCount})
+                      </Text>
+                    ) : (
+                      <Text className="text-zinc-700 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">
+                        New Coach
+                      </Text>
+                    )}
+
+                    {isStage2 ? (
+                      <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">
+                        💼 {realSessions} sessions
+                      </Text>
+                    ) : (
+                      <Text className="text-emerald-700 text-xs font-semibold bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-lg">
+                        New on Virla
+                      </Text>
+                    )}
+
+                    {realExpYears > 0 && (
+                      <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">
+                        🎯 {realExpYears}+ Years Exp
+                      </Text>
+                    )}
+                  </View>
                 </View>
               </View>
-              <Text className="text-zinc-500 text-xs font-semibold mt-0.5">
-                {booking?.trainerLevel || 'Certified'} Coach • {getDisplayWorkoutTitle(booking?.workoutTitle || '')} Specialist
-              </Text>
-              <View className="flex-row items-center gap-1.5 mt-2 flex-wrap">
-                <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">⭐ {booking?.trainerRating || 4.9}</Text>
-                <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">💼 {booking?.trainerCompletedSessions || 154}+ sessions</Text>
-                <Text className="text-zinc-800 text-xs font-semibold bg-zinc-100/90 border border-zinc-200/60 px-2.5 py-1 rounded-lg">🎯 6+ Years Exp</Text>
+
+              <View className="h-[1px] bg-zinc-100" />
+
+              <View className="flex-row flex-wrap justify-between gap-y-3.5 px-1">
+                {!!realSpeciality && (
+                  <View className="w-[48%]">
+                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Specialties</Text>
+                    <Text className="text-zinc-800 text-xs font-bold mt-1">{realSpeciality}</Text>
+                  </View>
+                )}
+
+                {realLanguages.length > 0 && (
+                  <View className="w-[48%]">
+                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Languages Spoken</Text>
+                    <Text className="text-zinc-800 text-xs font-bold mt-1">{realLanguages.join(', ')}</Text>
+                  </View>
+                )}
+
+                {realResponseRate !== null && (
+                  <View className="w-[48%]">
+                    <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Response Rate</Text>
+                    <Text className="text-zinc-800 text-xs font-bold mt-1">{realResponseRate}%</Text>
+                  </View>
+                )}
+
+                <View className="w-[48%]">
+                  <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">
+                    {realPunctuality !== null ? 'Punctuality Score' : 'Session Safety'}
+                  </Text>
+                  <Text className="text-zinc-800 text-xs font-bold mt-1">
+                    {realPunctuality !== null ? `${realPunctuality}%` : 'OTP & Live GPS Tracked'}
+                  </Text>
+                </View>
               </View>
             </View>
-          </View>
-
-          <View className="h-[1px] bg-zinc-100" />
-
-          <View className="flex-row flex-wrap justify-between gap-y-3.5 px-1">
-            <View className="w-[48%]">
-              <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Specialties</Text>
-              <Text className="text-zinc-800 text-xs font-bold mt-1">{booking?.trainerSpeciality || 'Mobility & Core strength'}</Text>
-            </View>
-            <View className="w-[48%]">
-              <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Languages Spoken</Text>
-              <Text className="text-zinc-800 text-xs font-bold mt-1">{(booking?.trainerLanguages || ['English', 'Hindi', 'Punjabi']).join(', ')}</Text>
-            </View>
-            <View className="w-[48%]">
-              <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Response Rate</Text>
-              <Text className="text-zinc-800 text-xs font-bold mt-1">98% (Quick responder)</Text>
-            </View>
-            <View className="w-[48%]">
-              <Text className="text-zinc-500 text-xs font-bold uppercase tracking-wider">Punctuality Score</Text>
-              <Text className="text-zinc-800 text-xs font-bold mt-1">99.4% (Always on time)</Text>
-            </View>
-          </View>
-        </View>
+          );
+        })()}
       </NativeSheet>
 
       {/* Session Timeline NativeSheet Modal */}

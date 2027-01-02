@@ -1946,7 +1946,7 @@ export default function BookingScreen() {
       goal: selectedExperience?.title || 'Workout',
       trainerLevel: activeCoach.level || 'Certified',
       trainerRating: activeCoach.rating,
-      trainerCompletedSessions: activeCoach.completedSessions || 150,
+      trainerCompletedSessions: activeCoach.completedSessions ?? 0,
       trainerSpeciality: activeCoach.specialty,
       trainerLanguages: activeCoach.languages,
       trainerDistance: `${(1.5 + Math.random() * 2).toFixed(1)} km`,

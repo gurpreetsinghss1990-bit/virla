@@ -309,17 +309,47 @@ export const LegalWebViewModal: React.FC<LegalWebViewModalProps> = ({
                   2. Information Collected
                 </Text>
                 <Text className="text-zinc-600 text-xs leading-relaxed">
-                  We collect personal details that you provide directly to us when utilizing our platform or communicating with our support team, including:
+                  We collect the following categories of personal data that you provide directly to us when utilizing our platform or communicating with our support team:
                 </Text>
                 <View className="gap-1.5 pl-2 mt-1">
                   <Text className="text-zinc-600 text-xs leading-relaxed">
-                    • <Text className="font-bold">Contact Information:</Text> Your name, email address, contact number, and scheduling preferences.
+                    • <Text className="font-bold">Contact Information:</Text> Your full name, email address, phone number, residential or training address, and scheduling preferences.
                   </Text>
                   <Text className="text-zinc-600 text-xs leading-relaxed">
-                    • <Text className="font-bold">Account Information:</Text> Profile credentials, preferences, and booking selections registered on our systems.
+                    • <Text className="font-bold">Account Information:</Text> Profile credentials, trainer preferences, and booking selections registered on our systems.
                   </Text>
                   <Text className="text-zinc-600 text-xs leading-relaxed">
-                    • <Text className="font-bold">Usage & Technical Data:</Text> Log files including device models, OS versions, IP addresses, and session flows to ensure safety and system reliability.
+                    • <Text className="font-bold">Fitness & Wellness Profile Data:</Text> Height, weight, fitness goals, age, gender, and injury or health notes shared to tailor your training sessions.
+                  </Text>
+                </View>
+
+                <Text className="text-zinc-900 text-xs font-bold mt-2">
+                  Location Data & Background Tracking
+                </Text>
+                <View className="gap-1.5 pl-2">
+                  <Text className="text-zinc-600 text-xs leading-relaxed">
+                    • <Text className="font-bold">Client Location (Foreground Only):</Text> Collected only while you use the app to pin your workout address on the map during booking.
+                  </Text>
+                  <Text className="text-zinc-600 text-xs leading-relaxed">
+                    • <Text className="font-bold">Trainer Background Location (Active Travel Window Only):</Text> When an assigned trainer taps &quot;Start Travel&quot;, real-time location is collected in the background strictly until arrival to share live ETAs and arrival progress.
+                  </Text>
+                  <Text className="text-zinc-600 text-xs leading-relaxed">
+                    • <Text className="font-bold">Immediate Automatic Termination:</Text> Background location tracking stops immediately upon arrival. Location data is never sold or shared with advertisers.
+                  </Text>
+                </View>
+
+                <Text className="text-zinc-900 text-xs font-bold mt-2">
+                  Device Permissions & Unsolicited Information
+                </Text>
+                <View className="gap-1.5 pl-2">
+                  <Text className="text-zinc-600 text-xs leading-relaxed">
+                    • <Text className="font-bold">Permissions Requested & Used:</Text> Virla requests only <Text className="font-bold">Location</Text> permission (foreground for clients; temporary background during active travel for trainers), <Text className="font-bold">Notifications</Text> (for booking updates and arrival alerts), and <Text className="font-bold">Media / Photos and Camera</Text> (limited strictly to user-initiated image selection or capture).
+                  </Text>
+                  <Text className="text-zinc-600 text-xs leading-relaxed">
+                    • <Text className="font-bold">Permissions Not Used:</Text> Virla does <Text className="font-bold">not</Text> access, collect, or use your Contacts, SMS, Call Logs, Microphone, or Device Storage / Files (beyond user-initiated media selection).
+                  </Text>
+                  <Text className="text-zinc-600 text-xs leading-relaxed">
+                    • <Text className="font-bold">Unsolicited Information Disclaimer:</Text> If you voluntarily provide any unnecessary or unsolicited personal details not required for your booking, Virla does not request or use such information and shall not be liable for any consequences arising from its voluntary submission.
                   </Text>
                 </View>
               </View>
@@ -330,7 +360,7 @@ export const LegalWebViewModal: React.FC<LegalWebViewModalProps> = ({
                   3. Cookies & Session Storage
                 </Text>
                 <Text className="text-zinc-600 text-xs leading-relaxed">
-                  Virla uses secure local storage and cookies to remember session credentials and user preferences. This information is used to optimize the user experience and ensure continuous authentication security.
+                  Virla does not use tracking, analytics, or advertising cookies. Local session storage is used strictly for essential authentication and core app functionality.
                 </Text>
               </View>
 
@@ -339,18 +369,21 @@ export const LegalWebViewModal: React.FC<LegalWebViewModalProps> = ({
                 <Text className="text-zinc-900 text-sm font-black tracking-tight">
                   4. How Information Is Used
                 </Text>
+                <Text className="text-zinc-600 text-xs leading-relaxed">
+                  Your personal data is used strictly with your explicit consent for the following purposes:
+                </Text>
                 <View className="gap-1.5 pl-2 mt-1">
                   <Text className="text-zinc-600 text-xs leading-relaxed">
-                    • Providing, operating, and maintaining our wellness coordination platform.
+                    • Providing, operating, and maintaining our wellness coordination platform and doorstep training services.
                   </Text>
                   <Text className="text-zinc-600 text-xs leading-relaxed">
-                    • Communicating with you regarding booking coordinates, schedule adjustments, and coach arrival notices.
+                    • Communicating with you regarding booking details, schedule adjustments, and coach arrival notices.
                   </Text>
                   <Text className="text-zinc-600 text-xs leading-relaxed">
                     • Calculating nearest trainer travel radius and session timing.
                   </Text>
                   <Text className="text-zinc-600 text-xs leading-relaxed">
-                    • Detecting and preventing unauthorized usage or security risks.
+                    • Detecting and preventing technical glitches, fraud, or unauthorized usage.
                   </Text>
                 </View>
               </View>
@@ -358,10 +391,10 @@ export const LegalWebViewModal: React.FC<LegalWebViewModalProps> = ({
               {/* Section 5 */}
               <View className="bg-white p-4 rounded-[20px] shadow-2xs gap-2">
                 <Text className="text-zinc-900 text-sm font-black tracking-tight">
-                  5. Service Providers & Third Parties
+                  5. Service Providers & Data Processors
                 </Text>
                 <Text className="text-zinc-600 text-xs leading-relaxed">
-                  We may contract with reliable third-party service providers (such as hosting infrastructure or payment processors) to facilitate our services. These providers have access to your details solely to perform designated operations on our behalf and are obligated not to disclose or use them for other purposes.
+                  In accordance with the Digital Personal Data Protection Act, 2023 (DPDP Act), Virla engages third-party service providers and data processors (cloud database, hosting, payment, and email infrastructure providers) strictly under binding written agreements and data processing terms that require appropriate security safeguards and prohibit unauthorized use of personal data. We maintain written contracts with all Data Processors and remain accountable for their compliance under the DPDP Act.
                 </Text>
               </View>
 
@@ -371,17 +404,61 @@ export const LegalWebViewModal: React.FC<LegalWebViewModalProps> = ({
                   6. Data Security
                 </Text>
                 <Text className="text-zinc-600 text-xs leading-relaxed">
-                  The security of your details is highly important to us. We employ standard administrative and technical safeguards to prevent unauthorized access, loss, or disclosure.
+                  The security of your personal data is highly important to us. We employ standard administrative, technical, and organizational safeguards to prevent unauthorized access, loss, or disclosure. In the event of a personal data breach, Virla will notify both the Data Protection Board of India and affected users in accordance with applicable law.
                 </Text>
               </View>
 
               {/* Section 7 */}
               <View className="bg-white p-4 rounded-[20px] shadow-2xs gap-2">
                 <Text className="text-zinc-900 text-sm font-black tracking-tight">
-                  7. User Rights & Data Erasure
+                  7. Data Retention
                 </Text>
                 <Text className="text-zinc-600 text-xs leading-relaxed">
-                  Under applicable data protection laws, you possess designated rights regarding your information, including the right to request copies of your files, correct inaccuracies, or request permanent erasure of your coordinates from our active files.
+                  Account data and personal details are deleted within 30 days of account closure or consent withdrawal, except invoices and transaction records which are retained for 8 years as required by Indian tax and GST laws.
+                </Text>
+              </View>
+
+              {/* Section 8 */}
+              <View className="bg-white p-4 rounded-[20px] shadow-2xs gap-2">
+                <Text className="text-zinc-900 text-sm font-black tracking-tight">
+                  8. User Rights & Grievance Redressal
+                </Text>
+                <Text className="text-zinc-600 text-xs leading-relaxed">
+                  Under the Digital Personal Data Protection Act, 2023 (DPDP Act), you possess the following rights regarding your personal data:
+                </Text>
+                <View className="gap-1.5 pl-2 mt-1">
+                  <Text className="text-zinc-600 text-xs leading-relaxed">
+                    • <Text className="font-bold">Right to Access & Correction:</Text> Request a summary of your personal data, correct inaccuracies, or update incomplete details.
+                  </Text>
+                  <Text className="text-zinc-600 text-xs leading-relaxed">
+                    • <Text className="font-bold">Right to Erasure & Withdraw Consent:</Text> Withdraw your consent at any time or request deletion of your personal data from our active systems.
+                  </Text>
+                  <Text className="text-zinc-600 text-xs leading-relaxed">
+                    • <Text className="font-bold">Right to Nominate:</Text> Nominate another individual to exercise your rights in the event of death or incapacity.
+                  </Text>
+                  <Text className="text-zinc-600 text-xs leading-relaxed">
+                    • <Text className="font-bold">Grievance Redressal & DPBI Escalation:</Text> Contact our Grievance Officer at hello@virla.in. If unresolved, you have the right to file a complaint with the Data Protection Board of India (DPBI).
+                  </Text>
+                </View>
+              </View>
+
+              {/* Section 9 */}
+              <View className="bg-white p-4 rounded-[20px] shadow-2xs gap-2">
+                <Text className="text-zinc-900 text-sm font-black tracking-tight">
+                  9. Policy Updates
+                </Text>
+                <Text className="text-zinc-600 text-xs leading-relaxed">
+                  We reserve the right to revise this Privacy Policy. For material changes affecting how we process your data, we will notify you via email or app alert and request fresh consent where required.
+                </Text>
+              </View>
+
+              {/* Section 10 */}
+              <View className="bg-white p-4 rounded-[20px] shadow-2xs gap-2">
+                <Text className="text-zinc-900 text-sm font-black tracking-tight">
+                  10. Children&apos;s Data
+                </Text>
+                <Text className="text-zinc-600 text-xs leading-relaxed">
+                  Virla is strictly for users aged 18 and above. We do not knowingly collect, process, or store personal data from anyone under 18 years of age. If we become aware that a minor has provided personal data, we will promptly delete it from our systems.
                 </Text>
               </View>
             </View>
